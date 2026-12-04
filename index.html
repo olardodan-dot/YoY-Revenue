@@ -58,9 +58,6 @@ main{max-width:1640px;padding:16px 20px}
 .choices input{margin-top:1px}
 .date-filter input{padding:4px 5px;font-size:12px}
 .slicer-actions{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px;background:white;padding-bottom:3px}
-.quarter-heading{justify-content:space-between;margin-bottom:5px}
-.quarter-heading label{font-size:12px}
-.quarter-heading select{font-size:12px;padding:4px 6px}
 .quarter-table td,.quarter-table th{padding:6px 8px}
 .quarter-table .current-year{background:#eaf3fa}
 .quarter-note{font-size:12px;margin-top:6px}
@@ -90,7 +87,7 @@ main{max-width:1640px;padding:16px 20px}
 <nav class="tabs" aria-label="Dashboard views"><button id="summaryTab" aria-pressed="true">Summary</button><button id="productTab" aria-pressed="false">By Product</button><button id="accountTab" aria-pressed="false">By Account</button></nav>
 <div class="cards" id="cards"></div>
 <div id="summaryPanel"><section><h2>Revenue through the same calendar date</h2><div id="bars"></div></section>
-<section><div class="tools quarter-heading"><h2>Quarterly revenue</h2><label>Growth <select id="quarterMode"><option value="qoq">QoQ</option><option value="yoy">YoY</option></select></label></div><div class="scroll" id="quarterTable"></div><p class="muted quarter-note" id="quarterNote"></p></section>
+<section><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div><p class="muted quarter-note" id="quarterNote"></p></section>
 <section><div class="tools"><h2>Revenue by</h2><select id="dimension" aria-label="Breakdown dimension"></select></div><div class="scroll" id="summaryTable"></div></section>
 <section><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <section id="productPanel" hidden><h2>Revenue by Budget Line</h2><div class="scroll" id="productTable"></div></section>
@@ -143,7 +140,6 @@ document.addEventListener('keydown',event=>{
  });
 });
 get('dimension').value='0';get('dimension').onchange=render;
-get('quarterMode').onchange=render;
 const tabs=['summary','product','account'];
 let activeTab='summary';
 let accountPage=0, accountRows=[], comparisonYears=[];
@@ -234,21 +230,11 @@ function render(){
  const month=Number(date.slice(5,7)), day=Number(date.slice(8));
  const currentQuarter=Math.floor((month-1)/3);
  const incomplete=day!==new Date(Date.UTC(year,month,0)).getUTCDate()||month%3!==0;
- const previousQuarter=(currentQuarter+3)%4;
- const previousYear=year-(currentQuarter===0?1:0);
- const elapsed=Date.UTC(year,month-1,day)-Date.UTC(year,currentQuarter*3,1);
- const previousEnd=new Date(Math.min(Date.UTC(previousYear,previousQuarter*3,1)+elapsed,Date.UTC(previousYear,previousQuarter*3+3,0)));
- const previousEndCode=previousEnd.getUTCFullYear()*10000+(previousEnd.getUTCMonth()+1)*100+previousEnd.getUTCDate();
- let comparablePrevious=0, priorYearQ4=0;
  const selected=controls.map((control,i)=>[control.selected,i+1]).filter(([values])=>values.size);
  for(const row of data.rows){
   const slot=Math.floor(row[0]/10000)-years[0];
   if(slot<0||slot>2||selected.some(([values,i])=>!values.has(row[i])))continue;
   const quarter=Math.floor((Math.floor(row[0]%10000/100)-1)/3);
-  if(activeTab==='summary'){
-   if(slot===1&&quarter===3)priorYearQ4+=row[10];
-   if(quarter===previousQuarter&&years[slot]===previousYear&&row[0]<=previousEndCode)comparablePrevious+=row[10];
-  }
   if(row[0]%10000>end)continue;
   const v=row[10], key=activeTab==='account'?row[11]:row[dimension+1];totals[slot]+=v;
   if(activeTab==='summary')quarterTotals[quarter][slot]+=v;
@@ -268,29 +254,25 @@ function render(){
   get(activeTab+'Table').innerHTML=tableHtml(labels[dimension],years,rows.map(([key,values])=>[data.values[dimension][key],values]));
  }
  if(activeTab==='summary'){
-  renderQuarterly(years,quarterTotals,date,currentQuarter,incomplete,comparablePrevious,priorYearQ4,previousEnd);
+  renderQuarterly(years,quarterTotals,date,currentQuarter,incomplete);
  }
  renderProjection();
 }
-function renderQuarterly(years,totals,date,currentQuarter,incomplete,comparablePrevious,priorYearQ4,previousEnd){
- const qoq=get('quarterMode').value==='qoq';
+function renderQuarterly(years,totals,date,currentQuarter,incomplete){
  const shortDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
  const cutoff=shortDate.format(new Date(date+'T00:00:00Z'));
  const rows=totals.slice(0,currentQuarter+1).map((revenue,q)=>{
   const partial=incomplete&&q===currentQuarter;
-  const previous=q===0?priorYearQ4:totals[q-1][2];
-  const base=qoq?(partial?comparablePrevious:previous):revenue[1];
+  const base=revenue[1];
   return {label:'Q'+(q+1)+(partial?' through '+cutoff:''),revenue,base,delta:revenue[2]-base};
  });
  const max=Math.max(1,...rows.map(r=>Math.abs(r.delta)));
- const basis=qoq?'vs. prior quarter':'vs. '+years[1];
- get('quarterTable').innerHTML='<table class="quarter-table"><thead><tr><th>Quarter</th>'+years.map((y,i)=>'<th'+(i===2?' class="current-year"':'')+'>'+y+' kUSD</th>').join('')+'<th>Δ kUSD '+basis+'</th><th>'+(qoq?'QoQ':'YoY')+' %</th></tr></thead><tbody>'+rows.map(({label,revenue,base,delta})=>{
+ const basis='vs. '+years[1];
+ get('quarterTable').innerHTML='<table class="quarter-table"><thead><tr><th>Quarter</th>'+years.map((y,i)=>'<th'+(i===2?' class="current-year"':'')+'>'+y+' kUSD</th>').join('')+'<th>Δ kUSD '+basis+'</th><th>YoY %</th></tr></thead><tbody>'+rows.map(({label,revenue,base,delta})=>{
   const width=Math.abs(delta)/max*50;
   return '<tr><td>'+label+'</td>'+revenue.map((v,i)=>'<td'+(i===2?' class="current-year"':'')+'>'+fmt(v)+'</td>').join('')+'<td><span class="delta-value"><span class="delta-track" aria-hidden="true"><i class="'+(delta<0?'negative':'')+'" style="left:'+(delta<0?50-width:50)+'%;width:'+width+'%"></i></span>'+fmt(delta)+'</span></td><td>'+rate(revenue[2],base)+'</td></tr>';
  }).join('')+'</tbody></table>';
- get('quarterNote').textContent=qoq
-  ? (incomplete?'Open quarter compares with the prior quarter through '+shortDate.format(previousEnd)+'. ':'')+'Sidebar filters apply to both quarters.'
-  : 'Each quarter compares with the same quarter and calendar cutoff in '+years[1]+'.';
+ get('quarterNote').textContent='Each quarter compares with the same quarter and calendar cutoff in '+years[1]+'.';
 }
 
 function tableHtml(label,years,rows){
