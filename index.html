@@ -7,14 +7,18 @@
 *{box-sizing:border-box}body{margin:0;background:#f0f5fa;color:#14324c;font:15px system-ui,sans-serif}header{background:#003b70;color:white;padding:24px 5%;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}h1,h2,p{margin:0}h1{font-size:28px}header p{color:#d4e7f7;margin-top:4px}main{max-width:1400px;margin:auto;padding:22px 4%}section,.card{background:white;border:1px solid #dbe6ef;border-radius:12px;padding:17px;margin-bottom:15px}.filters,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}.filters label{display:grid;gap:5px;font-size:13px;font-weight:650}select,input,button,.upload{font:inherit;border:1px solid #adc1d3;border-radius:6px;padding:7px;background:white;color:#14324c;min-width:0}button,.upload{cursor:pointer}.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.card strong{display:block;font-size:26px;color:#003b70;margin:5px 0}.muted,small{color:#496278}.bar-row{display:grid;grid-template-columns:55px 1fr 105px;gap:10px;align-items:center;margin:12px 0}.track{background:#edf3f8;border-radius:4px}.bar{height:14px;border-radius:4px;background:#147bb8}.bar-row:last-child .bar{background:#003b70}h2{font-size:18px;margin-bottom:10px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:8px 10px;border-bottom:1px solid #e5eef5;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#f3f7fa}details{margin-top:12px}summary{cursor:pointer}.error{color:#a01e33}#scope{margin:8px 0}
  .slicer{position:relative;margin:0;min-width:0}.slicer summary{list-style:none;border:1px solid #adc1d3;border-radius:6px;padding:7px 10px;background:white;font-size:13px;font-weight:650}.slicer summary::after{content:'▾';float:right;margin-left:4px}.slicer summary span{display:block;font-weight:400;color:#496278}.choices{position:absolute;z-index:2;top:100%;left:0;min-width:100%;width:max-content;max-width:min(290px,80vw);max-height:235px;overflow:auto;background:white;border:1px solid #adc1d3;border-radius:6px;padding:8px;box-shadow:0 5px 15px #14324c24}.filters .choices label{display:flex;align-items:flex-start;font-weight:400;padding:5px;cursor:pointer}.choices input{margin:2px 0 0;flex:none}.choices button{font-size:12px;margin-bottom:4px}
 .tabs{display:flex;gap:8px;margin-bottom:15px}.tabs [aria-pressed="true"]{background:#003b70;color:white;border-color:#003b70}.tools h2{margin:0}[hidden]{display:none!important}</style>
-<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Choose a revenue CSV to load the dashboard.</p></div><label class="upload">Upload revenue CSV <input id="upload" type="file" accept=".csv,text/csv"></label></header>
-<main>
+<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><label class="upload">Upload revenue CSV <input id="upload" disabled type="file" accept=".csv,text/csv"></label></header>
+<section id="unlockPanel" style="max-width:430px;margin:32px auto">
+ <h2>QIAGEN Internal Use Only</h2>
+ <form id="unlockForm"><div class="tools"><label>Dashboard password <input id="password" type="password" required autofocus></label><button id="unlock">Unlock</button></div><p id="unlockStatus" role="status"></p></form>
+</section>
+<main id="dashboard" hidden>
 <section><div class="tools"><label>Through <input id="cutoff" type="date"></label><button id="reset">Reset filters</button><span id="error" class="error" role="alert"></span></div><div class="filters" id="filters"></div></section>
 <div class="cards" id="cards"></div>
 <nav class="tabs" aria-label="Dashboard views"><button id="summaryTab" aria-pressed="true">Summary</button><button id="productTab" aria-pressed="false">By Product</button><button id="accountTab" aria-pressed="false">By Account</button></nav>
 <div id="summaryPanel"><section><h2>Revenue through the same calendar date</h2><div id="bars"></div></section>
 <section><div class="tools"><h2>Revenue by</h2><select id="dimension" aria-label="Breakdown dimension"></select></div><div class="scroll" id="summaryTable"></div></section>
-</div>
+<section><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <section id="productPanel" hidden><h2>Revenue by Budget Line</h2><div class="scroll" id="productTable"></div></section>
 <section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
 </main>
@@ -77,8 +81,9 @@ get('accountSearch').oninput=()=>{accountPage=0;renderAccounts();};
 get('prevAccounts').onclick=()=>{accountPage--;renderAccounts();};
 get('nextAccounts').onclick=()=>{accountPage++;renderAccounts();};
 get('cutoff').onchange=render;
-get('reset').onclick=()=>{if(!data)return;controls.forEach(clearSlicer);get('accountSearch').value='';get('cutoff').value=data.asof;render();};
+get('reset').onclick=()=>{controls.forEach(clearSlicer);get('accountSearch').value='';get('cutoff').value=data.asof;render();};
 function install(next,original){
+ if(!original&&data)next.forecastInputs=data.forecastInputs;
  data=next;
  controls.forEach((control,i)=>{
   clearSlicer(control);
@@ -130,6 +135,7 @@ function render(){
  }else{
   get(activeTab+'Table').innerHTML=tableHtml(labels[dimension],years,rows.map(([key,values])=>[data.values[dimension][key],values]));
  }
+ renderProjection();
 }
 function tableHtml(label,years,rows){
  const body=rows.map(([name,v])=>'<tr><td>'+esc(name)+'</td>'+v.map(n=>'<td>'+fmt(n)+'</td>').join('')+'<td>'+fmt(v[2]-v[1])+'</td><td>'+rate(v[2],v[1])+'</td></tr>').join('');
@@ -143,6 +149,21 @@ function renderAccounts(){
  get('accountCount').textContent=matches.length?(start+1)+'–'+end+' of '+matches.length+' accounts':'0 accounts';
  get('prevAccounts').disabled=accountPage===0;
  get('nextAccounts').disabled=end>=matches.length;
+}
+function renderProjection(){
+ const forecastInputs=data.forecastInputs;
+ if(!forecastInputs)return;
+ const history=[
+  [2022,forecastInputs[0],forecastInputs[1]],[2023,forecastInputs[2],forecastInputs[3]],
+  [2024,forecastInputs[4],forecastInputs[5]],[2025,forecastInputs[6],forecastInputs[7]]
+ ];
+ const ratios=history.map(([,base,remaining])=>remaining/base).sort((a,b)=>a-b);
+ const ratio=(ratios[1]+ratios[2])/2, remaining=forecastInputs[8]*ratio;
+ get('projection').innerHTML='<strong>'+number.format(forecastInputs[9]+remaining)+' kUSD</strong> · '+number.format(forecastInputs[9])+' actual through Dec 3 + '+number.format(remaining)+' projected for Dec 4–31';
+ get('scope').textContent='Fixed Dec 3 baseline for the included export. Historical inputs for 2022–2023 are available as totals. A comparable reporting scope across the two pulls is assumed.';
+ get('history').innerHTML='<table><tr><th>Year</th><th>Jan–Nov kUSD</th><th>Dec 4–31 kUSD</th><th>Ratio</th></tr>'+history.map(([y,b,r])=>'<tr><td>'+y+'</td><td>'+number.format(b)+'</td><td>'+number.format(r)+'</td><td>'+(100*r/b).toFixed(2)+'%</td></tr>').join('')+'</table>';
+ const b=forecastInputs[10]+history[3][1]*history[1][2]/history[1][1], actual=forecastInputs[10]+history[3][2];
+ get('backtest').textContent='The 2025 backtest estimated '+number.format(b)+' kUSD versus '+number.format(actual)+' kUSD actual, '+number.format(b-actual)+' kUSD high.';
 }
 function parseCsv(source){
  const values=labels.map(()=>[]), maps=labels.map(()=>new Map()), grouped=new Map(), accounts=[], accountIds=new Map();
@@ -190,6 +211,34 @@ get('upload').onchange=async e=>{
  try{install(parseCsv((await file.text()).replace(/^\uFEFF/,'')),false);}
  catch(error){get('error').textContent=error.message;}
  finally{e.target.value='';}
+};
+get('unlockForm').onsubmit=async event=>{
+ event.preventDefault();
+ const button=get('unlock'), status=get('unlockStatus');
+ button.disabled=true;
+ status.textContent='Loading dashboard…';
+ try{
+  const password=get('password').value;
+  const parts=await Promise.all(Array.from({length:12},async (_,index)=>{
+   const response=await fetch('revenue-'+String(index).padStart(2,'0')+'.enc');
+   if(!response.ok)throw Error('Revenue data is unavailable. Try refreshing the page.');
+   return response.text();
+  }));
+  const bytes=Uint8Array.from(atob(parts.join('')),c=>c.charCodeAt(0));
+  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+  const decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
+  const stream=new Blob([decrypted]).stream().pipeThrough(new DecompressionStream('gzip'));
+  install(await new Response(stream).json(),true);
+  get('password').value='';
+  get('unlockPanel').hidden=true;
+  get('dashboard').hidden=false;
+  get('upload').disabled=false;
+ }catch(error){
+  status.textContent=error.name==='OperationError'?'Incorrect password.':error.message;
+ }finally{
+  button.disabled=false;
+ }
 };
 </script>
 </html>
