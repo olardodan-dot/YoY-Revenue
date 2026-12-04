@@ -70,6 +70,23 @@ td.negative{background:#fae9eb}
 .product-group td{font-weight:650;border-top:2px solid #d1dde6}
 .product-group td:first-child{background:#edf3f8}
 .product-line td:first-child{padding-left:24px}
+.bridge-chart{position:relative;--bridge-height:150px}
+.bridge-axis{position:absolute;left:0;right:0;top:0;height:var(--bridge-height);pointer-events:none}
+.bridge-tick{position:absolute;left:0;right:0;display:flex;align-items:center;gap:7px;font-size:11px;color:#52687d;transform:translateY(50%)}
+.bridge-tick span{width:94px;text-align:right;white-space:nowrap}
+.bridge-tick b{flex:1;border-top:1px solid #dce5ed}
+.bridge-steps{position:relative;display:grid;grid-template-columns:repeat(var(--bridge-count),minmax(0,1fr));padding:0;margin:12px 0 0 101px;list-style:none}
+.bridge-step{min-width:0;text-align:center;font-size:11px}
+.bridge-plot{height:var(--bridge-height);position:relative}
+.bridge-bar{position:absolute;left:23%;width:54%;min-height:2px;border-radius:2px;background:#17639c}
+.bridge-bar.positive{background:#46846a}
+.bridge-bar.negative{background:#ba6370}
+.bridge-bar.neutral{background:#8795a3}
+.bridge-connector{position:absolute;left:77%;width:46%;border-top:1px dashed #8295a6}
+.bridge-amount{display:block;font-weight:700;white-space:nowrap;margin:5px 0 2px}
+.bridge-label{display:block;color:#40586d;overflow-wrap:anywhere}
+.bridge-total .bridge-label{font-weight:700;color:#14324c}
+.bridge-note{margin-top:7px;font-size:12px;color:#496278}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><label class="upload">Upload revenue CSV <input id="upload" disabled type="file" accept=".csv,text/csv"></label></header>
 <section id="unlockPanel" style="max-width:430px;margin:32px auto">
@@ -96,7 +113,10 @@ td.negative{background:#fae9eb}
 <section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
 <section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
-<section id="productPanel" hidden><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
+<div id="productPanel" hidden>
+<section><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
+<section><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
+</div>
 <section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
 </div></div>
 </main>
@@ -275,6 +295,7 @@ function render(){
    [data.values[2][group],values,'product-group'],
    ...[...productLines.get(group)].sort((a,b)=>byLabel(a,b,3)).map(([line,amounts])=>[data.values[3][line],amounts,'product-line'])
   ]);
+  renderProductBridge(years,totals,productGroups);
   get('productTable').innerHTML=tableHtml('Budget Line Group / Budget Line',years,productRows);
  }else{
   get('summaryTable').innerHTML=tableHtml('Region',years,rows.map(([key,values])=>[data.values[0][key],values]));
@@ -288,6 +309,48 @@ function render(){
   get('coverageTable').innerHTML=tableHtml('Coverage',years,coverageRows);
  }
  renderProjection();
+}
+function productBridgeSteps(years,totals,groups){
+ const annual=(year,total)=>({label:String(year),from:null,to:total,amount:total,type:'total'});
+ const steps=[annual(years[0],totals[0])];
+ for(let i=1;i<years.length;i++){
+  let running=totals[i-1];
+  for(const [label,values] of groups){
+   const amount=values[i]-values[i-1];
+   const to=running+amount;
+   steps.push({label,from:running,to,amount,type:sign(amount)});
+   running=to;
+  }
+  steps.push(annual(years[i],totals[i]));
+ }
+ return steps;
+}
+function renderProductBridge(years,totals,productGroups){
+ const target=get('productBridge');
+ if(!productGroups.size){
+  target.innerHTML='<p class="muted">No revenue rows match the current filters.</p>';
+  return;
+ }
+ const groups=[...productGroups].map(([id,values])=>[data.values[2][id],values])
+  .sort(([a],[b])=>compareBudgetGroups(a,b));
+ const steps=productBridgeSteps(years,totals,groups);
+ const levels=steps.flatMap(({from,to})=>from===null?[to]:[from,to]);
+ const min=Math.min(...levels), max=Math.max(...levels);
+ const stepSize=10**Math.floor(Math.log10(Math.max(max-min,1e6)));
+ const low=Math.floor(min/stepSize)*stepSize-stepSize;
+ const high=Math.ceil(max/stepSize)*stepSize+stepSize;
+ const pos=value=>(value-low)/(high-low)*100;
+ const ticks=[low,(low+high)/2,high].map(v=>'<div class="bridge-tick" style="bottom:'+pos(v)+'%"><span>'+fmt(v)+'</span><b></b></div>').join('');
+ const columns=steps.map(({label,from,to,amount,type},i)=>{
+  const total=type==='total';
+  const start=from??low;
+  const bottom=pos(Math.min(start,to)), height=Math.abs(pos(start)-pos(to));
+  const connector=i===steps.length-1?'':'<i class="bridge-connector" style="bottom:'+pos(to)+'%"></i>';
+  const value=(total||amount<=0?'':'+')+fmt(amount);
+  const displayLabel=total?label:String(label).toLowerCase().replace(/^./,c=>c.toUpperCase());
+  return '<li class="bridge-step '+(total?'bridge-total':'')+'"><div class="bridge-plot" aria-hidden="true"><i class="bridge-bar '+type+'" style="bottom:'+bottom+'%;height:'+height+'%"></i>'+connector+'</div><span class="bridge-amount">'+value+'</span><span class="bridge-label">'+esc(displayLabel)+'</span></li>';
+ }).join('');
+ target.innerHTML='<div class="bridge-chart" style="min-width:'+Math.max(420,steps.length*87+101)+'px"><div class="bridge-axis" aria-hidden="true">'+ticks+'</div><ol class="bridge-steps" style="--bridge-count:'+steps.length+'" aria-label="Revenue totals and changes in kUSD">'+columns+'</ol></div><p class="bridge-note">kUSD · The vertical scale starts at '+fmt(low)+'.</p>';
 }
 function addRevenue(groups,key,slot,value){
  if(!groups.has(key))groups.set(key,[0,0,0]);
