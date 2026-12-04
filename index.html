@@ -196,10 +196,9 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
 @media(max-width:540px){.workspace .revenue-hero{grid-template-columns:1fr}.hero-revenue strong{font-size:34px}}
 .summary-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:11px}
 .workspace .summary-tables>section{min-width:0;margin:0}
-.summary-tables .summary-wide{grid-column:1/-1}
 .summary-tables h2{display:flex;align-items:center;gap:7px}
 .summary-tables h2::before{content:'';width:3px;height:13px;border-radius:2px;background:#3186ab}
-.summary-tables #coverageTable th,.summary-tables #coverageTable td,.summary-tables #summaryTable th,.summary-tables #summaryTable td{padding:6px 5px;font-size:11px}
+.workspace .summary-tables th,.workspace .summary-tables td{padding:6px 5px;font-size:11px}
 @media(max-width:1120px){.summary-tables{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
@@ -253,7 +252,8 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
 <div class="summary-tables">
 <section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
 <section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
-<section class="summary-wide"><h2>Revenue by Budget Line Group</h2><div class="scroll" id="summaryBudgetGroupTable"></div></section>
+<section><h2>Revenue by Budget Line Group</h2><div class="scroll" id="summaryBudgetGroupTable"></div></section>
+<section><h2>Revenue by Account Classification</h2><div class="scroll" id="accountClassificationTable"></div></section>
 </div>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
@@ -487,7 +487,7 @@ function render(){
  syncSubRegionOptions();
  const year=Number(date.slice(0,4)), end=Number(date.slice(5).replace('-',''));
  const years=[year-2,year-1,year], totals=[0,0,0], groups=new Map(), coverage=new Map();
- const productGroups=new Map(), productLines=new Map();
+ const productGroups=new Map(), productLines=new Map(), classifications=new Map();
  const quarterTotals=Array.from({length:4},()=>[0,0,0]);
  const selected=controls.map((control,i)=>[control.selected,i+1]).filter(([values])=>values.size);
  for(const row of data.rows){
@@ -499,6 +499,7 @@ function render(){
   if(activeTab==='summary'){
    quarterTotals[quarter][slot]+=v;
    addRevenue(coverage,row[8],slot,v);
+   addRevenue(classifications,row[5],slot,v);
    addRevenue(productGroups,row[3],slot,v);
   }
   if(activeTab==='product'){
@@ -544,6 +545,9 @@ function render(){
   const groupRows=[...productGroups].map(([key,values])=>[data.values[2][key],values])
    .sort(([a],[b])=>compareBudgetGroups(a,b));
   get('summaryBudgetGroupTable').innerHTML=tableHtml('Budget Line Group',years,groupRows);
+  const classificationRows=[...classifications].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]))
+   .map(([key,values])=>[data.values[4][key],values]);
+  get('accountClassificationTable').innerHTML=tableHtml('Account Classification',years,classificationRows);
  }
  renderProjection();
 }
