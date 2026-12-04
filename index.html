@@ -79,8 +79,9 @@ td.negative{background:#fae9eb}
 .bridge-step{min-width:0;text-align:center;font-size:11px}
 .bridge-plot{height:var(--bridge-height);position:relative}
 .bridge-bar{position:absolute;left:23%;width:54%;min-height:2px;border-radius:2px;background:#17639c}
-.bridge-bar.positive{background:#46846a}
-.bridge-bar.negative{background:#ba6370}
+.bridge-bar.positive{background:#126c65}
+.bridge-arrow{display:inline-block;margin-right:3px}
+.bridge-bar.negative{background:repeating-linear-gradient(135deg,#8d4a09 0 4px,#ffdf9d 4px 8px);outline:1px solid #8d4a09;outline-offset:-1px}
 .bridge-bar.neutral{background:#8795a3}
 .bridge-connector{position:absolute;left:77%;width:46%;border-top:1px dashed #8295a6}
 .bridge-amount{display:block;font-weight:700;white-space:nowrap;margin:5px 0 2px}
@@ -347,8 +348,9 @@ function renderProductBridge(years,totals,productGroups){
   const bottom=pos(Math.min(start,to)), height=Math.abs(pos(start)-pos(to));
   const connector=i===steps.length-1?'':'<i class="bridge-connector" style="bottom:'+pos(to)+'%"></i>';
   const value=(total||amount<=0?'':'+')+fmt(amount);
+  const arrow=total||amount===0?'':'<span class="bridge-arrow" aria-hidden="true">'+(amount>0?'↑':'↓')+'</span>';
   const displayLabel=total?label:String(label).toLowerCase().replace(/^./,c=>c.toUpperCase());
-  return '<li class="bridge-step '+(total?'bridge-total':'')+'"><div class="bridge-plot" aria-hidden="true"><i class="bridge-bar '+type+'" style="bottom:'+bottom+'%;height:'+height+'%"></i>'+connector+'</div><span class="bridge-amount">'+value+'</span><span class="bridge-label">'+esc(displayLabel)+'</span></li>';
+  return '<li class="bridge-step '+(total?'bridge-total':'')+'"><div class="bridge-plot" aria-hidden="true"><i class="bridge-bar '+type+'" style="bottom:'+bottom+'%;height:'+height+'%"></i>'+connector+'</div><span class="bridge-amount">'+arrow+value+'</span><span class="bridge-label">'+esc(displayLabel)+'</span></li>';
  }).join('');
  target.innerHTML='<div class="bridge-chart" style="min-width:'+Math.max(420,steps.length*87+101)+'px"><div class="bridge-axis" aria-hidden="true">'+ticks+'</div><ol class="bridge-steps" style="--bridge-count:'+steps.length+'" aria-label="Revenue totals and changes in kUSD">'+columns+'</ol></div><p class="bridge-note">kUSD · The vertical scale starts at '+fmt(low)+'.</p>';
 }
