@@ -88,9 +88,9 @@ td.negative{background:#fae9eb}
 .bridge-label{display:block;color:#40586d;overflow-wrap:anywhere}
 .bridge-total .bridge-label{font-weight:700;color:#14324c}
 .bridge-note{margin-top:7px;font-size:12px;color:#496278}
-.account-sorts{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
-.account-sorts button{padding:5px 8px;font-size:12px}
-.account-sorts button[aria-pressed="true"]{background:#003b70;color:white;border-color:#003b70}
+.sort-actions{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.sort-actions button{padding:5px 8px;font-size:12px}
+.sort-actions button[aria-pressed="true"]{background:#003b70;color:white;border-color:#003b70}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><label class="upload">Upload revenue CSV <input id="upload" disabled type="file" accept=".csv,text/csv"></label></header>
 <section id="unlockPanel" style="max-width:430px;margin:32px auto">
@@ -119,9 +119,15 @@ td.negative{background:#fae9eb}
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
 <section><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
-<section><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
+<section><h2>Revenue by Budget Line Group and Budget Line</h2><div class="sort-actions" id="productSorts" role="group" aria-label="Budget Line sorting">
+<button type="button" data-sort="flopAmount" aria-pressed="false">Sort Flop $</button>
+<button type="button" data-sort="flopPercent" aria-pressed="false">Sort Flop %</button>
+<button type="button" data-sort="topAmount" aria-pressed="false">Sort Top $</button>
+<button type="button" data-sort="topPercent" aria-pressed="false">Sort Top %</button>
+<button type="button" data-sort="largest" aria-pressed="false">Sort Largest</button>
+</div><div class="scroll" id="productTable"></div></section>
 </div>
-<section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="account-sorts" id="accountSorts" role="group" aria-label="Account sorting">
+<section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="sort-actions" id="accountSorts" role="group" aria-label="Account sorting">
 <button type="button" data-sort="flopAmount" aria-pressed="false">Sort Flop $</button>
 <button type="button" data-sort="flopPercent" aria-pressed="false">Sort Flop %</button>
 <button type="button" data-sort="topAmount" aria-pressed="false">Sort Top $</button>
@@ -186,25 +192,25 @@ document.addEventListener('keydown',event=>{
 const tabs=['summary','product','account'];
 let activeTab='summary';
 let accountPage=0, accountRows=[], comparisonYears=[], accountSort='';
-const sortButtons=[...get('accountSorts').querySelectorAll('button')];
-for(const button of sortButtons){
- button.onclick=()=>{
-  accountSort=button.dataset.sort;
-  accountPage=0;
-  sortButtons.forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
-  renderAccounts();
- };
+let productSort='';
+function bindSortButtons(container,apply){
+ const buttons=[...get(container).querySelectorAll('button')];
+ for(const button of buttons){
+  button.onclick=()=>{
+   buttons.forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
+   apply(button.dataset.sort);
+  };
+ }
 }
-for(const tab of tabs){
- get(tab+'Tab').onclick=()=>{
-  activeTab=tab;
-  tabs.forEach(name=>{
-   get(name+'Tab').setAttribute('aria-pressed',String(name===tab));
-   get(name+'Panel').hidden=name!==tab;
-  });
-  render();
- };
-}
+bindSortButtons('accountSorts',mode=>{
+ accountSort=mode;
+ accountPage=0;
+ renderAccounts();
+});
+bindSortButtons('productSorts',mode=>{
+ productSort=mode;
+ render();
+});
 get('accountSearch').oninput=()=>{accountPage=0;renderAccounts();};
 get('prevAccounts').onclick=()=>{accountPage--;renderAccounts();};
 get('nextAccounts').onclick=()=>{accountPage++;renderAccounts();};
@@ -309,10 +315,10 @@ function render(){
   accountPage=0;
   renderAccounts();
  }else if(activeTab==='product'){
-  const byLabel=(a,b,dimension)=>data.values[dimension][a[0]].localeCompare(data.values[dimension][b[0]]);
+  const byBudgetLine=(a,b)=>productSort?compareRevenueRows(a,b,productSort):a[0].localeCompare(b[0]);
   const productRows=[...productGroups].sort(([a],[b])=>compareBudgetGroups(data.values[2][a],data.values[2][b])).flatMap(([group,values])=>[
    [data.values[2][group],values,'product-group'],
-   ...[...productLines.get(group)].sort((a,b)=>byLabel(a,b,3)).map(([line,amounts])=>[data.values[3][line],amounts,'product-line'])
+   ...[...productLines.get(group)].map(([line,amounts])=>[data.values[3][line],amounts,'product-line']).sort(byBudgetLine)
   ]);
   renderProductBridge(years,totals,productGroups);
   get('productTable').innerHTML=tableHtml('Budget Line Group / Budget Line',years,productRows);
@@ -426,7 +432,7 @@ function tableHtml(label,years,rows){
  const body=rows.map(([name,v,style=''])=>'<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+amountCell(v[2]-v[1],sign(v[2]-v[1]))+growthCell(v[2],v[1])+'</tr>').join('');
  return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
-function compareAccounts(a,b,mode){
+function compareRevenueRows(a,b,mode){
  const amount=values=>values[2]-values[1];
  const percent=values=>values[1]===0?null:amount(values)/Math.abs(values[1]);
  const metric=mode==='largest'?values=>values[2]:mode.endsWith('Percent')?percent:amount;
@@ -439,7 +445,7 @@ function compareAccounts(a,b,mode){
 function renderAccounts(){
  const query=get('accountSearch').value.trim().toLowerCase();
  const matches=accountRows.filter(([name])=>name.toLowerCase().includes(query));
- if(accountSort)matches.sort((a,b)=>compareAccounts(a,b,accountSort));
+ if(accountSort)matches.sort((a,b)=>compareRevenueRows(a,b,accountSort));
  const size=50, start=accountPage*size, end=Math.min(start+size,matches.length);
  get('accountTable').innerHTML=matches.length?tableHtml('Account',comparisonYears,matches.slice(start,end)):'<p>No accounts match the current filters.</p>';
  get('accountCount').textContent=matches.length?(start+1)+'–'+end+' of '+matches.length+' accounts':'0 accounts';
