@@ -230,7 +230,8 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 .workspace .data-panel .product-group td:first-child{background:#e0ecf5;color:#184665}
 .workspace #productBridge{padding:12px 10px 8px}
 #accountPanel>.tools:last-child{margin:0;padding:8px 10px;border-top:1px solid #e5edf3;background:#f7fafd}
-.summary-tables{gap:11px;align-items:start}
+.summary-tables{gap:11px;align-items:stretch;grid-auto-rows:1fr}
+@media(max-width:1120px){.summary-tables{grid-auto-rows:auto}}
 .workspace .summary-tables th,.workspace .summary-tables td{padding:6px 6px}
 @media(max-width:760px){.dashboard-layout{gap:10px}.workspace .data-panel>h2,.workspace .data-panel>.tools:first-child{padding:7px 9px}}
 </style>
