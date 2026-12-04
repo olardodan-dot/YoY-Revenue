@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NA YoY Revenue</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5fa;color:#14324c;font:15px system-ui,sans-serif}header{background:#003b70;color:white;padding:24px 5%;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}h1,h2,p{margin:0}h1{font-size:28px}header p{color:#d4e7f7;margin-top:4px}main{max-width:1400px;margin:auto;padding:22px 4%}section,.card{background:white;border:1px solid #dbe6ef;border-radius:12px;padding:17px;margin-bottom:15px}.filters,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}.filters label{display:grid;gap:5px;font-size:13px;font-weight:650}select,input,button,.upload{font:inherit;border:1px solid #adc1d3;border-radius:6px;padding:7px;background:white;color:#14324c;min-width:0}button,.upload{cursor:pointer}.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.card strong{display:block;font-size:26px;color:#003b70;margin:5px 0}.muted,small{color:#496278}.bar-row{display:grid;grid-template-columns:55px 1fr 105px;gap:10px;align-items:center;margin:12px 0}.track{background:#edf3f8;border-radius:4px}.bar{height:14px;border-radius:4px;background:#147bb8}.bar-row:last-child .bar{background:#003b70}h2{font-size:18px;margin-bottom:10px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:8px 10px;border-bottom:1px solid #e5eef5;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#f3f7fa}details{margin-top:12px}summary{cursor:pointer}.error{color:#a01e33}#scope{margin:8px 0}
+ .slicer{position:relative;margin:0;min-width:0}.slicer summary{list-style:none;border:1px solid #adc1d3;border-radius:6px;padding:7px 10px;background:white;font-size:13px;font-weight:650}.slicer summary::after{content:'▾';float:right;margin-left:4px}.slicer summary span{display:block;font-weight:400;color:#496278}.choices{position:absolute;z-index:2;top:100%;left:0;min-width:100%;width:max-content;max-width:min(290px,80vw);max-height:235px;overflow:auto;background:white;border:1px solid #adc1d3;border-radius:6px;padding:8px;box-shadow:0 5px 15px #14324c24}.filters .choices label{display:flex;align-items:flex-start;font-weight:400;padding:5px;cursor:pointer}.choices input{margin:2px 0 0;flex:none}.choices button{font-size:12px;margin-bottom:4px}
+.tabs{display:flex;gap:8px;margin-bottom:15px}.tabs [aria-pressed="true"]{background:#003b70;color:white;border-color:#003b70}.tools h2{margin:0}[hidden]{display:none!important}</style>
+<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Choose a revenue CSV to load the dashboard.</p></div><label class="upload">Upload revenue CSV <input id="upload" type="file" accept=".csv,text/csv"></label></header>
+<main>
+<section><div class="tools"><label>Through <input id="cutoff" type="date"></label><button id="reset">Reset filters</button><span id="error" class="error" role="alert"></span></div><div class="filters" id="filters"></div></section>
+<div class="cards" id="cards"></div>
+<nav class="tabs" aria-label="Dashboard views"><button id="summaryTab" aria-pressed="true">Summary</button><button id="productTab" aria-pressed="false">By Product</button><button id="accountTab" aria-pressed="false">By Account</button></nav>
+<div id="summaryPanel"><section><h2>Revenue through the same calendar date</h2><div id="bars"></div></section>
+<section><div class="tools"><h2>Revenue by</h2><select id="dimension" aria-label="Breakdown dimension"></select></div><div class="scroll" id="summaryTable"></div></section>
+</div>
+<section id="productPanel" hidden><h2>Revenue by Budget Line</h2><div class="scroll" id="productTable"></div></section>
+<section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
+</main>
+
+<script>
+const get=id=>document.getElementById(id);
+const labels=['Region Head','Region','Type','Budget line','Classification / CC Lvl 3','Main Territory','TRep','INSS / Transitional','Month'];
+const order=[2,0,1,4,6,7,8,3,5];
+const number=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fmt=n=>number.format(n/1e6);
+const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data;
+const controls=[];
+for(const i of order){
+ const menu=document.createElement('details');menu.className='slicer';
+ const summary=document.createElement('summary');summary.textContent=labels[i];
+ const count=document.createElement('span');summary.append(count);
+ const choices=document.createElement('div');choices.className='choices';
+ menu.append(summary,choices);get('filters').append(menu);
+ controls[i]={menu,choices,count,selected:new Set(),inputs:[]};
+ get('dimension').add(new Option(labels[i],i));
+}
+function updateCount(control){
+ const count=control.selected.size;
+ control.count.textContent=count?count+' selected':'All';
+}
+function clearSlicer(control){
+ control.selected.clear();
+ control.inputs.forEach(input=>input.checked=false);
+ updateCount(control);
+}
+document.addEventListener('click',event=>{
+ controls.forEach(({menu})=>{if(menu.open&&!menu.contains(event.target))menu.open=false;});
+});
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ controls.forEach(({menu})=>{
+  if(menu.open&&menu.contains(event.target)){
+   menu.open=false;
+   menu.querySelector('summary').focus();
+  }
+ });
+});
+get('dimension').value='0';get('dimension').onchange=render;
+const tabs=['summary','product','account'];
+let activeTab='summary';
+let accountPage=0, accountRows=[], comparisonYears=[];
+for(const tab of tabs){
+ get(tab+'Tab').onclick=()=>{
+  activeTab=tab;
+  tabs.forEach(name=>{
+   get(name+'Tab').setAttribute('aria-pressed',String(name===tab));
+   get(name+'Panel').hidden=name!==tab;
+  });
+  render();
+ };
+}
+get('accountSearch').oninput=()=>{accountPage=0;renderAccounts();};
+get('prevAccounts').onclick=()=>{accountPage--;renderAccounts();};
+get('nextAccounts').onclick=()=>{accountPage++;renderAccounts();};
+get('cutoff').onchange=render;
+get('reset').onclick=()=>{if(!data)return;controls.forEach(clearSlicer);get('accountSearch').value='';get('cutoff').value=data.asof;render();};
+function install(next,original){
+ data=next;
+ controls.forEach((control,i)=>{
+  clearSlicer(control);
+  control.menu.open=false;
+  const clear=document.createElement('button');clear.type='button';clear.textContent='Clear selection';
+  clear.onclick=()=>{clearSlicer(control);render();};
+  control.choices.replaceChildren(clear);
+  control.inputs=data.values[i].map((value,id)=>[value,id])
+   .sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}))
+   .map(([value,id])=>{
+    const label=document.createElement('label');
+    const input=document.createElement('input');input.type='checkbox';
+    input.onchange=()=>{
+     if(input.checked)control.selected.add(id);
+     else control.selected.delete(id);
+     updateCount(control);render();
+    };
+    label.append(input,String(value));control.choices.append(label);
+    return input;
+   });
+ });
+ Object.assign(get('cutoff'),{min:data.asof.slice(0,4)+'-01-01',max:data.asof,value:data.asof});
+ get('status').textContent=(original?'Included export':'Uploaded export')+' through '+data.asof+' · revenue in kUSD';
+ render();
+}
+function render(){
+ const date=get('cutoff').value;
+ if(!data||!date)return;
+ const year=Number(date.slice(0,4)), end=Number(date.slice(5).replace('-',''));
+ const years=[year-2,year-1,year], totals=[0,0,0], groups=new Map();
+ const dimension=activeTab==='product'?3:Number(get('dimension').value);
+ const selected=controls.map((control,i)=>[control.selected,i+1]).filter(([values])=>values.size);
+ for(const row of data.rows){
+  const slot=Math.floor(row[0]/10000)-years[0];
+  if(slot<0||slot>2||row[0]%10000>end||selected.some(([values,i])=>!values.has(row[i])))continue;
+  const v=row[10], key=activeTab==='account'?row[11]:row[dimension+1];totals[slot]+=v;
+  if(!groups.has(key))groups.set(key,[0,0,0]);
+  groups.get(key)[slot]+=v;
+ }
+ get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
+ const max=Math.max(1,...totals.map(Math.abs));
+ get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div><span>'+fmt(totals[i])+'</span></div>').join('');
+ const rows=[...groups].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]));
+ if(activeTab==='account'){
+  comparisonYears=years;
+  accountRows=rows.map(([key,values])=>[data.accounts[key],values]);
+  accountPage=0;
+  renderAccounts();
+ }else{
+  get(activeTab+'Table').innerHTML=tableHtml(labels[dimension],years,rows.map(([key,values])=>[data.values[dimension][key],values]));
+ }
+}
+function tableHtml(label,years,rows){
+ const body=rows.map(([name,v])=>'<tr><td>'+esc(name)+'</td>'+v.map(n=>'<td>'+fmt(n)+'</td>').join('')+'<td>'+fmt(v[2]-v[1])+'</td><td>'+rate(v[2],v[1])+'</td></tr>').join('');
+ return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+function renderAccounts(){
+ const query=get('accountSearch').value.trim().toLowerCase();
+ const matches=accountRows.filter(([name])=>name.toLowerCase().includes(query));
+ const size=50, start=accountPage*size, end=Math.min(start+size,matches.length);
+ get('accountTable').innerHTML=matches.length?tableHtml('Account',comparisonYears,matches.slice(start,end)):'<p>No accounts match the current filters.</p>';
+ get('accountCount').textContent=matches.length?(start+1)+'–'+end+' of '+matches.length+' accounts':'0 accounts';
+ get('prevAccounts').disabled=accountPage===0;
+ get('nextAccounts').disabled=end>=matches.length;
+}
+function parseCsv(source){
+ const values=labels.map(()=>[]), maps=labels.map(()=>new Map()), grouped=new Map(), accounts=[], accountIds=new Map();
+ let asof='', fields=[], field='', quoted=false, count=0;
+ const iso=/^\d{4}-\d{2}-\d{2}$/;
+ function finish(){
+  fields.push(field);field='';
+  const r=fields;fields=[];
+  if(r.length===1&&!r[0].trim())return;
+  if(!count&&!iso.test(r[0])&&r.length===14&&/date|as.of|snapshot/i.test(r[0]))return;
+  if(r.length!==14||!iso.test(r[0])||!iso.test(r[1])||!r[13].trim()||!Number.isFinite(Number(r[13])))throw Error('Expected the 14-column revenue export. Check row '+(count+1)+'.');
+  if(asof&&asof!==r[0])throw Error('Upload one snapshot date at a time.');
+  asof=r[0];count++;
+  const dim=[r[3],r[4],r[7],r[8],r[9],r[10],r[11],r[12],Number(r[1].slice(5,7))];
+  const id=r[5]==='NULL'?'':r[5].trim(), name=r[6]==='NULL'?'':r[6].trim();
+  const accountKey=id?'id:'+id:'name:'+name;
+  if(!accountIds.has(accountKey)){
+   accountIds.set(accountKey,accounts.length);
+   accounts.push(id&&name?name+' ('+id+')':name||id||'Unmapped account');
+  }
+  const key=[Number(r[1].replaceAll('-','')),...dim.map((v,i)=>{
+   if(v===''||v==='NULL')v='Unmapped';
+   if(!maps[i].has(v)){maps[i].set(v,values[i].length);values[i].push(v);}
+   return maps[i].get(v);
+  }),accountIds.get(accountKey)].join(',');
+  grouped.set(key,(grouped.get(key)||0)+Math.round(Number(r[13])*1e6));
+ }
+ for(let i=0;i<source.length;i++){
+  const c=source[i];
+  if(c==='"'){
+   if(quoted&&source[i+1]==='"'){field+='"';i++;}
+   else quoted=!quoted;
+  }else if(!quoted&&c===','){fields.push(field);field='';}
+  else if(!quoted&&(c==='\r'||c==='\n')){finish();if(c==='\r'&&source[i+1]==='\n')i++;}
+  else field+=c;
+ }
+ if(quoted)throw Error('The CSV contains an unclosed quoted field.');
+ if(field||fields.length)finish();
+ if(!count)throw Error('The CSV contains no revenue rows.');
+ return {asof,values,accounts,rows:[...grouped].map(([key,v])=>{const parts=key.split(',').map(Number);const account=parts.pop();return [...parts,v,account];})};
+}
+get('upload').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ get('error').textContent='';
+ try{install(parseCsv((await file.text()).replace(/^\uFEFF/,'')),false);}
+ catch(error){get('error').textContent=error.message;}
+ finally{e.target.value='';}
+};
+</script>
+</html>
