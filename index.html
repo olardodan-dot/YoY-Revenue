@@ -261,6 +261,33 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 :is(.summary-tables,.quarter-table) .positive .variance-pill{background:#e8f4ec;color:#245540}
 :is(.summary-tables,.quarter-table) .negative .variance-pill{background:#fae9ed;color:#783147}
 @media(max-width:1120px){.summary-chart-rows{min-height:0}}
+
+.workspace #accountPanel>.account-heading{justify-content:space-between;background:linear-gradient(100deg,#173d5c,#245877);border-color:#173d5c;color:#f4fbff;padding:9px 11px}
+.workspace #accountPanel>.account-heading h2{color:inherit;display:flex;align-items:center;gap:7px}
+.account-heading h2::before{content:'';width:3px;height:14px;background:#79cbdd;border-radius:2px}
+.account-heading input{min-width:0;width:min(100%,238px);padding:5px 8px;background:#f5fafd;border-color:#a8c5d9;font-size:11px}
+.workspace .detail-table td:is(.positive,.negative){background:transparent}
+.workspace .detail-table tbody tr:nth-child(even) td:is(.positive,.negative){background:#f8fafc}
+.detail-table .variance-pill{display:inline-block;padding:1px 4px;border-radius:4px;font-weight:650}
+.detail-table .positive .variance-pill{background:#e8f4ec;color:#245540}
+.detail-table .negative .variance-pill{background:#fae9ed;color:#783147}
+.detail-table th:nth-child(4){background:#e3eff8;color:#183f61}
+.workspace .product-detail .product-group td{border-top:1px solid #b7cfdf}
+.workspace .product-detail .product-group td:first-child{border-left:3px solid #3b89ad}
+.workspace .product-detail .product-line td:first-child{padding-left:25px}
+.bridge-phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px 101px}
+.bridge-phase{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px 8px;padding:5px 7px;border:1px solid #d8e7f0;background:#f1f7fb;border-radius:5px;font-size:11px}
+.bridge-phase strong{font-variant-numeric:tabular-nums;color:#234968}
+.bridge-phase strong.negative{color:#783147}
+.bridge-phase strong.positive{color:#205b41}
+.bridge-stage{position:relative;padding-top:4px}
+.bridge-stage .bridge-axis{top:4px}
+.bridge-stage .bridge-steps{margin-top:0}
+.bridge-stage .bridge-bar{box-shadow:0 2px 3px #163b5417}
+.bridge-stage .bridge-total .bridge-amount{color:#124d77}
+.bridge-stage .bridge-label{margin:auto;max-width:100%}
+.bridge-stage .bridge-total .bridge-label{font-size:12px}
+@media(max-width:480px){.workspace #accountPanel>.account-heading{align-items:flex-start}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
@@ -318,10 +345,10 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 </div>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
-<section class="data-panel"><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
-<section class="data-panel"><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
+<section class="data-panel bridge-panel"><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
+<section class="data-panel product-detail"><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
 </div>
-<section class="data-panel" id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
+<section class="data-panel" id="accountPanel" hidden><div class="tools account-heading"><h2>Revenue by Account</h2><input id="accountSearch" type="search" aria-label="Find account" placeholder="Find account by name or CPC ID"></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
 </div></div>
 </main>
 
@@ -595,7 +622,7 @@ function render(){
    ...[...productLines.get(group)].map(([line,amounts])=>[data.values[3][line],amounts,'product-line']).sort(byBudgetLine)
   ]);
   renderProductBridge(years,totals,productGroups);
-  get('productTable').innerHTML=tableHtml('Budget Line Group / Budget Line',years,productRows);
+  get('productTable').innerHTML=tableHtml('Budget Line Group / Budget Line',years,productRows,true);
  }
  if(activeTab==='summary'){
   renderQuarterly(years,quarterTotals,date);
@@ -667,7 +694,11 @@ function renderProductBridge(years,totals,productGroups){
   const displayLabel=total?label:String(label).toLowerCase().replace(/^./,c=>c.toUpperCase());
   return '<li class="bridge-step '+(total?'bridge-total':'')+'"><div class="bridge-plot" aria-hidden="true"><i class="bridge-bar '+type+'" style="bottom:'+bottom+'%;height:'+height+'%"></i>'+connector+'</div><span class="bridge-amount">'+arrow+value+'</span><span class="bridge-label">'+esc(displayLabel)+'</span></li>';
  }).join('');
- target.innerHTML='<div class="bridge-chart" style="min-width:'+Math.max(420,steps.length*87+101)+'px"><div class="bridge-axis" aria-hidden="true">'+ticks+'</div><ol class="bridge-steps" style="--bridge-count:'+steps.length+'" aria-label="Revenue totals and changes in kUSD">'+columns+'</ol></div><p class="bridge-note">kUSD · The vertical scale starts at '+fmt(low)+'.</p>';
+ const phases=years.slice(1).map((year,i)=>{
+  const delta=totals[i+1]-totals[i];
+  return '<div class="bridge-phase"><span>'+years[i]+' → '+year+'</span><strong class="'+sign(delta)+'">'+(delta>0?'+':'')+fmt(delta)+' kUSD</strong></div>';
+ }).join('');
+ target.innerHTML='<div class="bridge-chart" style="min-width:'+Math.max(420,steps.length*87+101)+'px"><div class="bridge-phases">'+phases+'</div><div class="bridge-stage"><div class="bridge-axis" aria-hidden="true">'+ticks+'</div><ol class="bridge-steps" style="--bridge-count:'+steps.length+'" aria-label="Revenue totals and changes in kUSD">'+columns+'</ol></div></div><p class="bridge-note">kUSD · The vertical scale starts at '+fmt(low)+'.</p>';
 }
 function addRevenue(groups,key,slot,value){
  if(!groups.has(key))groups.set(key,[0,0,0]);
@@ -738,9 +769,13 @@ function summaryTableHtml(label,years,rows){
  }).join('');
  return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
-function tableHtml(label,years,rows){
- const body=rows.map(([name,v,style=''])=>'<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+amountCell(v[2]-v[1],sign(v[2]-v[1]))+growthCell(v[2],v[1])+'</tr>').join('');
- return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
+function tableHtml(label,years,rows,detail=false){
+ const body=rows.map(([name,v,style=''])=>{
+  const delta=v[2]-v[1];
+  const difference=detail?'<td class="'+sign(delta)+'"><span class="variance-pill">'+fmt(delta)+'</span></td>':amountCell(delta,sign(delta));
+  return '<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+difference+growthCell(v[2],v[1],detail)+'</tr>';
+ }).join('');
+ return '<table'+(detail?' class="detail-table"':'')+'><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 function compareRevenueRows(a,b,mode){
  const amount=values=>values[2]-values[1];
@@ -757,7 +792,7 @@ function renderAccounts(){
  const matches=accountRows.filter(([name])=>name.toLowerCase().includes(query));
  if(tableSort.account)matches.sort((a,b)=>compareRevenueRows(a,b,tableSort.account));
  const size=50, start=accountPage*size, end=Math.min(start+size,matches.length);
- get('accountTable').innerHTML=matches.length?tableHtml('Account',comparisonYears,matches.slice(start,end)):'<p>No accounts match the current filters.</p>';
+ get('accountTable').innerHTML=matches.length?tableHtml('Account',comparisonYears,matches.slice(start,end),true):'<p>No accounts match the current filters.</p>';
  get('accountCount').textContent=matches.length?(start+1)+'–'+end+' of '+matches.length+' accounts':'0 accounts';
  get('prevAccounts').disabled=accountPage===0;
  get('nextAccounts').disabled=end>=matches.length;
