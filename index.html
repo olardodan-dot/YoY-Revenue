@@ -108,6 +108,12 @@ const labels=['Region','Sub-Region','Budget Line Group','Budget Line','Classific
 const filterGroups={territoryFilters:[0,1,6,5,7],productFilters:[2,3],accountFilters:[4],periodFilters:[8]};
 const number=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:1,maximumFractionDigits:1});
 const fmt=n=>number.format(n/1e6);
+const budgetGroupOrder=['INSTRUMENTATION','CONSUMABLES','OTHER'];
+const budgetGroupRank=name=>{
+ const index=budgetGroupOrder.indexOf(String(name).trim().toUpperCase());
+ return index===-1?budgetGroupOrder.length:index;
+};
+const compareBudgetGroups=(a,b)=>budgetGroupRank(a)-budgetGroupRank(b)||String(a).localeCompare(String(b));
 const sign=n=>n<0?'negative':n>0?'positive':'neutral';
 const figure=(amount,text)=>'<span class="figure '+sign(amount)+'">'+text+'</span>';
 const amountCell=(amount,extra='')=>'<td class="'+extra+' '+sign(amount)+'">'+fmt(amount)+'</td>';
@@ -194,7 +200,7 @@ function install(next,original){
   control.options=[];
   control.inputs=data.values[i].map((value,id)=>[value,id])
    .filter(([,id])=>i!==0||!unmapped.has(id))
-   .sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}))
+   .sort((a,b)=>i===2?compareBudgetGroups(a[0],b[0]):String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}))
    .map(([value,id])=>{
     const label=document.createElement('label');
     const input=document.createElement('input');input.type='checkbox';
@@ -267,7 +273,7 @@ function render(){
   renderAccounts();
  }else if(activeTab==='product'){
   const byLabel=(a,b,dimension)=>data.values[dimension][a[0]].localeCompare(data.values[dimension][b[0]]);
-  const productRows=[...productGroups].sort((a,b)=>byLabel(a,b,2)).flatMap(([group,values])=>[
+  const productRows=[...productGroups].sort(([a],[b])=>compareBudgetGroups(data.values[2][a],data.values[2][b])).flatMap(([group,values])=>[
    [data.values[2][group],values,'product-group'],
    ...[...productLines.get(group)].sort((a,b)=>byLabel(a,b,3)).map(([line,amounts])=>[data.values[3][line],amounts,'product-line'])
   ]);
