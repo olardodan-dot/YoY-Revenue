@@ -234,6 +234,31 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 @media(max-width:1120px){.summary-tables{grid-auto-rows:auto}}
 .workspace .summary-tables th,.workspace .summary-tables td{padding:6px 6px}
 @media(max-width:760px){.dashboard-layout{gap:10px}.workspace .data-panel>h2,.workspace .data-panel>.tools:first-child{padding:7px 9px}}
+.workspace .summary-tables .data-panel>h2{background:linear-gradient(98deg,#173d5c,#245877);color:#f2f9fd;border-color:#173d5c}
+.workspace .summary-tables .data-panel>h2::before{background:#79cbdd}
+.summary-chart{padding:7px 10px 6px;border-bottom:1px solid #dde8f0}
+.summary-chart-header{display:flex;justify-content:space-between;gap:5px;align-items:baseline;margin-bottom:3px;font-size:11px}
+.summary-chart-header strong{color:#214964}
+.summary-chart-header span{color:#50677b;font-size:10px;text-align:right}
+.summary-chart-rows{display:grid;grid-auto-rows:22px;min-height:95px}
+.summary-chart-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(42px,1.6fr) minmax(70px,auto);align-items:center;gap:6px;font-size:11px;padding:0 4px;border-radius:4px}
+.summary-chart-row.is-largest{background:#f1f6fa;font-weight:700}
+.summary-chart-label{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.summary-chart-track{position:relative;height:100%;min-width:0}
+.summary-chart-track::before{content:'';position:absolute;left:var(--zero);width:1px;height:100%;background:#90a9bc}
+.summary-chart-row:first-child .summary-chart-track::before{height:calc(100% + 5px);top:-5px}
+.summary-chart-bar{position:absolute;top:50%;transform:translateY(-50%);height:8px;border-radius:2px}
+.summary-chart-bar.positive{background:#205b41}
+.summary-chart-bar.negative{background:#d68194}
+.summary-chart-value{white-space:nowrap;text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.summary-chart-value.positive{color:#245540}
+.summary-chart-value.negative{color:#783147}
+.workspace .summary-tables td.positive,.workspace .summary-tables td.negative{background:transparent}
+.workspace .summary-tables tbody tr:nth-child(even) td{background:#f8fafc}
+.summary-tables .variance-pill{display:inline-block;padding:1px 3px;border-radius:3px}
+.summary-tables .positive .variance-pill{background:#e8f4ec;color:#245540}
+.summary-tables .negative .variance-pill{background:#fae9ed;color:#783147}
+@media(max-width:1120px){.summary-chart-rows{min-height:0}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
@@ -284,10 +309,10 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 </section>
 <section class="data-panel"><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div></section>
 <div class="summary-tables">
-<section class="data-panel"><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
-<section class="data-panel"><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
-<section class="data-panel"><h2>Revenue by Budget Line Group</h2><div class="scroll" id="summaryBudgetGroupTable"></div></section>
-<section class="data-panel"><h2>Revenue by Account Classification</h2><div class="scroll" id="accountClassificationTable"></div></section>
+<section class="data-panel"><h2>Revenue by Coverage</h2><div class="summary-chart" id="coverageChart"></div><div class="scroll" id="coverageTable"></div></section>
+<section class="data-panel"><h2>Revenue by Region</h2><div class="summary-chart" id="regionChart"></div><div class="scroll" id="summaryTable"></div></section>
+<section class="data-panel"><h2>Revenue by Budget Line Group</h2><div class="summary-chart" id="budgetGroupChart"></div><div class="scroll" id="summaryBudgetGroupTable"></div></section>
+<section class="data-panel"><h2>Revenue by Account Classification</h2><div class="summary-chart" id="classificationChart"></div><div class="scroll" id="accountClassificationTable"></div></section>
 </div>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
@@ -566,8 +591,6 @@ function render(){
   ]);
   renderProductBridge(years,totals,productGroups);
   get('productTable').innerHTML=tableHtml('Budget Line Group / Budget Line',years,productRows);
- }else{
-  get('summaryTable').innerHTML=tableHtml('Region',years,rows.map(([key,values])=>[data.values[0][key],values]));
  }
  if(activeTab==='summary'){
   renderQuarterly(years,quarterTotals,date);
@@ -575,13 +598,26 @@ function render(){
   const coverageRows=[...coverage].map(([key,values])=>[data.values[7][key],values])
    .sort(([a],[b])=>(coverageOrder.indexOf(a)+5)%5-(coverageOrder.indexOf(b)+5)%5)
    .map(([name,values])=>[name==='Inside only'?'INSS (Inside only)':name,values]);
-  get('coverageTable').innerHTML=tableHtml('Coverage',years,coverageRows);
+
   const groupRows=[...productGroups].map(([key,values])=>[data.values[2][key],values])
    .sort(([a],[b])=>compareBudgetGroups(a,b));
-  get('summaryBudgetGroupTable').innerHTML=tableHtml('Budget Line Group',years,groupRows);
+
   const classificationRows=[...classifications].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]))
    .map(([key,values])=>[data.values[4][key],values]);
-  get('accountClassificationTable').innerHTML=tableHtml('Account Classification',years,classificationRows);
+  const regionRows=rows.map(([key,values])=>[data.values[0][key],values]);
+  const panels=[
+   ['coverageTable','coverageChart','Coverage',coverageRows],
+   ['summaryTable','regionChart','Region',regionRows],
+   ['summaryBudgetGroupTable','budgetGroupChart','Budget Line Group',groupRows],
+   ['accountClassificationTable','classificationChart','Account Classification',classificationRows]
+  ];
+  const changes=panels.flatMap(([, , , entries])=>entries.map(([,v])=>v[2]-v[1]));
+  const gain=Math.max(0,...changes), loss=-Math.min(0,...changes);
+  const pos=Math.max(gain,loss*.2,1), neg=Math.max(loss,gain*.2,1);
+  for(const [table,chart,label,entries] of panels){
+   get(table).innerHTML=summaryTableHtml(label,years,entries);
+   renderSummaryChart(chart,entries,years,neg,pos);
+  }
  }
  renderProjection();
 }
@@ -676,6 +712,27 @@ function renderQuarterly(years,totals,date){
  }).join('')+'</tbody></table>';
 }
 
+function renderSummaryChart(id,rows,years,neg,pos){
+ const target=get(id);
+ if(!rows.length){target.innerHTML='<p class="muted">No revenue rows match the current filters.</p>';return;}
+ const max=Math.max(...rows.map(([,v])=>Math.abs(v[2]-v[1])));
+ const zero=100*neg/(neg+pos);
+ const visible=rows.slice(0,4);
+ const header=rows.length>4?'Largest YoY dollar changes':'YoY dollar change';
+ target.innerHTML='<div class="summary-chart-header"><strong>'+header+'</strong><span>'+years[2]+' vs. '+years[1]+' · kUSD</span></div><div class="summary-chart-rows">'+visible.map(([name,v])=>{
+  const delta=v[2]-v[1], width=100*Math.abs(delta)/(neg+pos);
+  const signed=(delta>0?'+':'')+fmt(delta);
+  const arrow=delta>0?'↑ ':delta<0?'↓ ':'';
+  return '<div class="summary-chart-row'+(max>0&&Math.abs(delta)===max?' is-largest':'')+'"><span class="summary-chart-label" title="'+esc(name)+'">'+esc(name)+'</span><span class="summary-chart-track" aria-hidden="true" style="--zero:'+zero+'%"><i class="summary-chart-bar '+sign(delta)+'" style="left:'+(delta<0?zero-width:zero)+'%;width:'+width+'%"></i></span><span class="summary-chart-value '+sign(delta)+'"><span aria-hidden="true">'+arrow+'</span>'+signed+'</span></div>';
+ }).join('')+'</div>';
+}
+function summaryTableHtml(label,years,rows){
+ const body=rows.map(([name,v])=>{
+  const delta=v[2]-v[1], growthSign=v[1]===0?'neutral':sign(delta);
+  return '<tr><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+'<td class="'+sign(delta)+'"><span class="variance-pill">'+fmt(delta)+'</span></td><td class="'+growthSign+'"><span class="variance-pill">'+rate(v[2],v[1])+'</span></td></tr>';
+ }).join('');
+ return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
 function tableHtml(label,years,rows){
  const body=rows.map(([name,v,style=''])=>'<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+amountCell(v[2]-v[1],sign(v[2]-v[1]))+growthCell(v[2],v[1])+'</tr>').join('');
  return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
