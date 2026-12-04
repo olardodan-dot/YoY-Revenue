@@ -31,7 +31,7 @@ const number=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFract
 const fmt=n=>number.format(n/1e6);
 const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let data;
+let data, regionsByHead;
 const controls=[];
 for(const i of order){
  const menu=document.createElement('details');menu.className='slicer';
@@ -85,12 +85,15 @@ get('reset').onclick=()=>{controls.forEach(clearSlicer);get('accountSearch').val
 function install(next,original){
  if(!original&&data)next.forecastInputs=data.forecastInputs;
  data=next;
+ regionsByHead=data.values[0].map(()=>new Set());
+ for(const row of data.rows)regionsByHead[row[1]].add(row[2]);
  controls.forEach((control,i)=>{
   clearSlicer(control);
   control.menu.open=false;
   const clear=document.createElement('button');clear.type='button';clear.textContent='Clear selection';
   clear.onclick=()=>{clearSlicer(control);render();};
   control.choices.replaceChildren(clear);
+  control.options=[];
   control.inputs=data.values[i].map((value,id)=>[value,id])
    .sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}))
    .map(([value,id])=>{
@@ -102,6 +105,7 @@ function install(next,original){
      updateCount(control);render();
     };
     label.append(input,String(value));control.choices.append(label);
+    control.options.push({id,input,label});
     return input;
    });
  });
@@ -109,9 +113,26 @@ function install(next,original){
  get('status').textContent=(original?'Included export':'Uploaded export')+' through '+data.asof+' · revenue in kUSD';
  render();
 }
+function syncRegionOptions(){
+ const heads=controls[0].selected;
+ const region=controls[1];
+ const allowed=new Set();
+ for(const head of heads){
+  for(const id of regionsByHead[head])allowed.add(id);
+ }
+ for(const {id,input,label} of region.options){
+  label.hidden=heads.size>0&&!allowed.has(id);
+  if(label.hidden){
+   region.selected.delete(id);
+   input.checked=false;
+  }
+ }
+ updateCount(region);
+}
 function render(){
  const date=get('cutoff').value;
  if(!data||!date)return;
+ syncRegionOptions();
  const year=Number(date.slice(0,4)), end=Number(date.slice(5).replace('-',''));
  const years=[year-2,year-1,year], totals=[0,0,0], groups=new Map();
  const dimension=activeTab==='product'?3:Number(get('dimension').value);
