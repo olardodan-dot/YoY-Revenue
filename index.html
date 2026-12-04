@@ -88,7 +88,10 @@ td.negative{background:#fae9eb}
 .bridge-label{display:block;color:#40586d;overflow-wrap:anywhere}
 .bridge-total .bridge-label{font-weight:700;color:#14324c}
 .bridge-note{margin-top:7px;font-size:12px;color:#496278}
-.sort-actions{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.sidebar-sorting{border:0;border-top:1px solid #e0e7ee;border-radius:0;background:transparent;margin:0;padding:7px 8px 9px}
+.sidebar-sorting h3{font-size:11px;color:#496278;margin:0 0 5px}
+.sort-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.sort-actions button:last-child{grid-column:1/-1}
 .sort-actions button{padding:5px 8px;font-size:12px}
 .sort-actions button[aria-pressed="true"]{background:#003b70;color:white;border-color:#003b70}
 </style>
@@ -107,6 +110,13 @@ td.negative{background:#fae9eb}
   <div class="filter-group" id="accountFilters"><h3>Account</h3></div>
   <div class="filter-group" id="periodFilters"><h3>Period</h3><label class="date-filter">Through <input id="cutoff" type="date"></label></div>
  </div>
+ <section class="sidebar-sorting" id="sortPanel" hidden aria-labelledby="sortHeading"><h3 id="sortHeading">Sort by</h3><div class="sort-actions" id="tableSorts" role="group" aria-label="Revenue sorting">
+<button type="button" data-sort="flopAmount" aria-pressed="false">Sort Flop $</button>
+<button type="button" data-sort="flopPercent" aria-pressed="false">Sort Flop %</button>
+<button type="button" data-sort="topAmount" aria-pressed="false">Sort Top $</button>
+<button type="button" data-sort="topPercent" aria-pressed="false">Sort Top %</button>
+<button type="button" data-sort="largest" aria-pressed="false">Sort Largest</button>
+</div></section>
  <span id="error" class="error" role="alert"></span>
 </aside>
 <div class="workspace">
@@ -119,21 +129,9 @@ td.negative{background:#fae9eb}
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
 <section><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
-<section><h2>Revenue by Budget Line Group and Budget Line</h2><div class="sort-actions" id="productSorts" role="group" aria-label="Budget Line sorting">
-<button type="button" data-sort="flopAmount" aria-pressed="false">Sort Flop $</button>
-<button type="button" data-sort="flopPercent" aria-pressed="false">Sort Flop %</button>
-<button type="button" data-sort="topAmount" aria-pressed="false">Sort Top $</button>
-<button type="button" data-sort="topPercent" aria-pressed="false">Sort Top %</button>
-<button type="button" data-sort="largest" aria-pressed="false">Sort Largest</button>
-</div><div class="scroll" id="productTable"></div></section>
+<section><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
 </div>
-<section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="sort-actions" id="accountSorts" role="group" aria-label="Account sorting">
-<button type="button" data-sort="flopAmount" aria-pressed="false">Sort Flop $</button>
-<button type="button" data-sort="flopPercent" aria-pressed="false">Sort Flop %</button>
-<button type="button" data-sort="topAmount" aria-pressed="false">Sort Top $</button>
-<button type="button" data-sort="topPercent" aria-pressed="false">Sort Top %</button>
-<button type="button" data-sort="largest" aria-pressed="false">Sort Largest</button>
-</div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
+<section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
 </div></div>
 </main>
 
@@ -191,26 +189,37 @@ document.addEventListener('keydown',event=>{
 });
 const tabs=['summary','product','account'];
 let activeTab='summary';
-let accountPage=0, accountRows=[], comparisonYears=[], accountSort='';
-let productSort='';
-function bindSortButtons(container,apply){
- const buttons=[...get(container).querySelectorAll('button')];
- for(const button of buttons){
-  button.onclick=()=>{
-   buttons.forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
-   apply(button.dataset.sort);
-  };
- }
+let accountPage=0, accountRows=[], comparisonYears=[];
+const tableSort={account:'',product:''};
+const sortButtons=[...get('tableSorts').querySelectorAll('button')];
+function syncSortControls(){
+ get('sortPanel').hidden=activeTab==='summary';
+ const mode=tableSort[activeTab];
+ sortButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sort===mode)));
 }
-bindSortButtons('accountSorts',mode=>{
- accountSort=mode;
- accountPage=0;
- renderAccounts();
-});
-bindSortButtons('productSorts',mode=>{
- productSort=mode;
- render();
-});
+for(const tab of tabs){
+ get(tab+'Tab').onclick=()=>{
+  activeTab=tab;
+  tabs.forEach(name=>{
+   get(name+'Tab').setAttribute('aria-pressed',String(name===tab));
+   get(name+'Panel').hidden=name!==tab;
+  });
+  syncSortControls();
+  render();
+ };
+}
+for(const button of sortButtons){
+ button.onclick=()=>{
+  tableSort[activeTab]=button.dataset.sort;
+  syncSortControls();
+  if(activeTab==='account'){
+   accountPage=0;
+   renderAccounts();
+  }else{
+   render();
+  }
+ };
+}
 get('accountSearch').oninput=()=>{accountPage=0;renderAccounts();};
 get('prevAccounts').onclick=()=>{accountPage--;renderAccounts();};
 get('nextAccounts').onclick=()=>{accountPage++;renderAccounts();};
@@ -315,7 +324,7 @@ function render(){
   accountPage=0;
   renderAccounts();
  }else if(activeTab==='product'){
-  const byBudgetLine=(a,b)=>productSort?compareRevenueRows(a,b,productSort):a[0].localeCompare(b[0]);
+  const byBudgetLine=(a,b)=>tableSort.product?compareRevenueRows(a,b,tableSort.product):a[0].localeCompare(b[0]);
   const productRows=[...productGroups].sort(([a],[b])=>compareBudgetGroups(data.values[2][a],data.values[2][b])).flatMap(([group,values])=>[
    [data.values[2][group],values,'product-group'],
    ...[...productLines.get(group)].map(([line,amounts])=>[data.values[3][line],amounts,'product-line']).sort(byBudgetLine)
@@ -445,7 +454,7 @@ function compareRevenueRows(a,b,mode){
 function renderAccounts(){
  const query=get('accountSearch').value.trim().toLowerCase();
  const matches=accountRows.filter(([name])=>name.toLowerCase().includes(query));
- if(accountSort)matches.sort((a,b)=>compareRevenueRows(a,b,accountSort));
+ if(tableSort.account)matches.sort((a,b)=>compareRevenueRows(a,b,tableSort.account));
  const size=50, start=accountPage*size, end=Math.min(start+size,matches.length);
  get('accountTable').innerHTML=matches.length?tableHtml('Account',comparisonYears,matches.slice(start,end)):'<p>No accounts match the current filters.</p>';
  get('accountCount').textContent=matches.length?(start+1)+'–'+end+' of '+matches.length+' accounts':'0 accounts';
