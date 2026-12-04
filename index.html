@@ -152,7 +152,8 @@ get('cutoff').onchange=render;
 get('reset').onclick=()=>{controls.forEach(clearSlicer);get('accountSearch').value='';get('cutoff').value=data.asof;render();};
 function install(next,original){
  if(!original&&data)next.forecastInputs=data.forecastInputs;
- data=next;
+ const unmapped=new Set(next.values[0].flatMap((name,id)=>String(name).trim().toLowerCase()==='unmapped'?[id]:[]));
+ data={...next,rows:next.rows.filter(row=>!unmapped.has(row[1]))};
  subRegionsByRegion=data.values[0].map(()=>new Set());
  for(const row of data.rows)subRegionsByRegion[row[1]].add(row[2]);
  controls.forEach((control,i)=>{
@@ -175,6 +176,7 @@ function install(next,original){
   control.choices.replaceChildren(actions);
   control.options=[];
   control.inputs=data.values[i].map((value,id)=>[value,id])
+   .filter(([,id])=>i!==0||!unmapped.has(id))
    .sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}))
    .map(([value,id])=>{
     const label=document.createElement('label');
@@ -190,7 +192,7 @@ function install(next,original){
    });
  });
  Object.assign(get('cutoff'),{min:data.asof.slice(0,4)+'-01-01',max:data.asof,value:data.asof});
- get('status').textContent=(original?'Included export':'Uploaded export')+' through '+data.asof+' · revenue in kUSD';
+ get('status').textContent=(original?'Included export':'Uploaded export')+' through '+data.asof+' · mapped regions · revenue in kUSD';
  render();
 }
 function syncSubRegionOptions(){
