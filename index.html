@@ -172,6 +172,29 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
  #unlockPanel label{display:grid;gap:5px}
  #unlockPanel input{margin-left:0;width:100%}
 }
+
+.workspace:has(#summaryTab[aria-pressed="true"]) #cards{display:none}
+.workspace .revenue-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:20px;align-items:center;padding:15px 17px;margin-bottom:11px;overflow:hidden;border:0;border-radius:12px;color:#fff;background:radial-gradient(ellipse at 7% 135%,#215d84 0,transparent 61%),linear-gradient(108deg,#10263e,#123a58);box-shadow:0 5px 15px #10263e26}
+.revenue-hero::before{content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;background:repeating-linear-gradient(125deg,transparent 0 20px,#b9d9ec10 21px 22px);mask-image:linear-gradient(90deg,#000,transparent 63%)}
+.hero-lead{min-width:0}
+.workspace .revenue-hero h2{font-size:13px;letter-spacing:.01em;color:#c6e5f4;margin-bottom:3px}
+.hero-period{font-size:12px;color:#b9cede}
+.hero-revenue{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 7px;margin:3px 0 5px}
+.hero-revenue strong{font-size:clamp(26px,3.4vw,43px);letter-spacing:-.055em;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.06}
+.hero-revenue span{font-size:11px;color:#bfdaeb;font-weight:650}
+.hero-yoy{display:inline-flex;border:1px solid #95bfd04a;border-radius:5px;background:#c2e5f31c;padding:4px 7px;color:#f3f9fc;font-size:11px;font-variant-numeric:tabular-nums}
+.hero-comparison{min-width:0;background:#10283a66;border:1px solid #a3ccdf3b;border-radius:8px;padding:8px 10px}
+.hero-comparison h3{margin:0 0 5px;font-size:11px;font-weight:650;color:#cce5f1}
+.hero-comparison #bars .bar-row{grid-template-columns:33px minmax(0,1fr) minmax(73px,auto);gap:7px;margin:5px 0;font-size:11px}
+.hero-comparison .track{background:#6a9fba24}
+.hero-comparison .bar{height:5px;background:#85adc4}
+.hero-comparison .bar-row:nth-child(2) .bar{background:#a7c9da}
+.hero-comparison .bar-row:last-child .bar{background:#79d8ec}
+.hero-comparison .bar-row:last-child>span{color:#c4f4ff}
+#summaryPanel>section:not(.revenue-hero)>h2{display:flex;align-items:center;gap:7px}
+#summaryPanel>section:not(.revenue-hero)>h2::before{content:'';width:3px;height:13px;border-radius:2px;background:#3186ab}
+@media(max-width:900px){.workspace .revenue-hero{gap:10px;padding:12px}}
+@media(max-width:540px){.workspace .revenue-hero{grid-template-columns:1fr}.hero-revenue strong{font-size:34px}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
@@ -207,7 +230,19 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
 <div class="workspace">
 <nav class="tabs" aria-label="Dashboard views"><button id="summaryTab" aria-pressed="true">Summary</button><button id="productTab" aria-pressed="false">By Product</button><button id="accountTab" aria-pressed="false">By Account</button></nav>
 <div class="cards" id="cards"></div>
-<div id="summaryPanel"><section><h2>Revenue through the same calendar date</h2><div id="bars"></div></section>
+<div id="summaryPanel">
+<section class="revenue-hero" aria-labelledby="overviewTitle">
+ <div class="hero-lead">
+  <h2 id="overviewTitle">Revenue overview</h2>
+  <p id="heroPeriod" class="hero-period"></p>
+  <p class="hero-revenue"><strong id="heroRevenue"></strong><span>kUSD</span></p>
+  <p class="hero-yoy" id="heroYoY"></p>
+ </div>
+ <div class="hero-comparison">
+  <h3>Same-date comparison</h3>
+  <div id="bars"></div>
+ </div>
+</section>
 <section><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div><p class="muted quarter-note" id="quarterNote"></p></section>
 <section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
 <section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
@@ -466,6 +501,10 @@ function render(){
   }
  }
  get('cards').innerHTML=years.map((y,i)=>'<div class="card'+(i===years.length-1?' current-period':'')+'"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
+ const dateLabel=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
+ get('heroPeriod').textContent=year+' · '+(controls[8].selected.size?'Selected months through ':'Through ')+dateLabel;
+ get('heroRevenue').textContent=fmt(totals[2]);
+ get('heroYoY').textContent=totals[1]===0?'YoY unavailable · '+years[1]+' revenue is $0':rate(totals[2],totals[1])+' YoY vs. '+years[1];
  const max=Math.max(1,...totals.map(Math.abs));
  get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div>'+'<span>'+fmt(totals[i])+'</span></div>').join('');
  const rows=[...groups].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]));
