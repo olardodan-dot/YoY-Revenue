@@ -65,9 +65,8 @@ main{max-width:1640px;padding:16px 20px}
 .delta-track{display:inline-block;width:48px;height:10px;background:linear-gradient(to right,transparent 49%,#ccd8e1 49%,#ccd8e1 51%,transparent 51%);position:relative}
 .delta-track i{position:absolute;top:2px;height:6px;background:#227859}
 .delta-track i.negative{background:#ab4051}
-td.positive,.figure.positive{background:#e8f4eb}
-td.negative,.figure.negative{background:#fae9eb}
-.figure{padding:1px 4px;border-radius:3px}
+td.positive{background:#e8f4eb}
+td.negative{background:#fae9eb}
 .product-group td{font-weight:650;border-top:2px solid #d1dde6}
 .product-group td:first-child{background:#edf3f8}
 .product-line td:first-child{padding-left:24px}
@@ -115,8 +114,7 @@ const budgetGroupRank=name=>{
 };
 const compareBudgetGroups=(a,b)=>budgetGroupRank(a)-budgetGroupRank(b)||String(a).localeCompare(String(b));
 const sign=n=>n<0?'negative':n>0?'positive':'neutral';
-const figure=(amount,text)=>'<span class="figure '+sign(amount)+'">'+text+'</span>';
-const amountCell=(amount,extra='')=>'<td class="'+extra+' '+sign(amount)+'">'+fmt(amount)+'</td>';
+const amountCell=(amount,extra='')=>'<td class="'+extra+'">'+fmt(amount)+'</td>';
 const growthCell=(current,prior)=>'<td class="'+sign(prior===0?0:current-prior)+'">'+rate(current,prior)+'</td>';
 const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -262,9 +260,9 @@ function render(){
    addRevenue(groups,activeTab==='account'?row[11]:row[1],slot,v);
   }
  }
- get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+figure(totals[i],fmt(totals[i]))+'</strong><small>kUSD'+(i?' · '+figure(totals[i-1]===0?0:totals[i]-totals[i-1],rate(totals[i],totals[i-1])+' YoY'):'')+'</small></div>').join('');
+ get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
  const max=Math.max(1,...totals.map(Math.abs));
- get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div>'+figure(totals[i],fmt(totals[i]))+'</div>').join('');
+ get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div>'+'<span>'+fmt(totals[i])+'</span></div>').join('');
  const rows=[...groups].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]));
  if(activeTab==='account'){
   comparisonYears=years;
@@ -342,7 +340,7 @@ function renderQuarterly(years,totals,date){
 }
 
 function tableHtml(label,years,rows){
- const body=rows.map(([name,v,style=''])=>'<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+amountCell(v[2]-v[1])+growthCell(v[2],v[1])+'</tr>').join('');
+ const body=rows.map(([name,v,style=''])=>'<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+amountCell(v[2]-v[1],sign(v[2]-v[1]))+growthCell(v[2],v[1])+'</tr>').join('');
  return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 function renderAccounts(){
