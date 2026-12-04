@@ -255,9 +255,11 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 .summary-chart-value.negative{color:#783147}
 .workspace .summary-tables section:not(.classification-panel) td.positive,.workspace .summary-tables section:not(.classification-panel) td.negative{background:transparent}
 .workspace .summary-tables section:not(.classification-panel) tbody tr:nth-child(even) td{background:#f8fafc}
-.summary-tables .variance-pill{display:inline-block;padding:1px 3px;border-radius:3px}
-.summary-tables .positive .variance-pill{background:#e8f4ec;color:#245540}
-.summary-tables .negative .variance-pill{background:#fae9ed;color:#783147}
+.workspace .quarter-table td:is(.positive,.negative){background:transparent}
+.workspace .quarter-table tbody tr:nth-child(even) td:is(.positive,.negative){background:#f8fafc}
+:is(.summary-tables,.quarter-table) .variance-pill{display:inline-block;padding:1px 3px;border-radius:3px}
+:is(.summary-tables,.quarter-table) .positive .variance-pill{background:#e8f4ec;color:#245540}
+:is(.summary-tables,.quarter-table) .negative .variance-pill{background:#fae9ed;color:#783147}
 @media(max-width:1120px){.summary-chart-rows{min-height:0}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
@@ -337,7 +339,10 @@ const budgetGroupRank=name=>{
 const compareBudgetGroups=(a,b)=>budgetGroupRank(a)-budgetGroupRank(b)||String(a).localeCompare(String(b));
 const sign=n=>n<0?'negative':n>0?'positive':'neutral';
 const amountCell=(amount,extra='')=>'<td class="'+extra+'">'+fmt(amount)+'</td>';
-const growthCell=(current,prior)=>'<td class="'+sign(prior===0?0:current-prior)+'">'+rate(current,prior)+'</td>';
+const growthCell=(current,prior,compact=false)=>{
+ const value=rate(current,prior);
+ return '<td class="'+sign(prior===0?0:current-prior)+'">'+(compact?'<span class="variance-pill">'+value+'</span>':value)+'</td>';
+};
 const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let data, subRegionsByRegion;
@@ -708,7 +713,7 @@ function renderQuarterly(years,totals,date){
  const basis='vs. '+years[1];
  get('quarterTable').innerHTML='<table class="quarter-table"><thead><tr><th>Quarter</th>'+years.map((y,i)=>'<th'+(i===2?' class="current-year"':'')+'>'+y+' kUSD</th>').join('')+'<th>Δ kUSD '+basis+'</th><th>YoY %</th></tr></thead><tbody>'+rows.map(({label,revenue,base,delta})=>{
   const width=Math.abs(delta)/max*50;
-  return '<tr><td>'+label+'</td>'+revenue.map((v,i)=>amountCell(v,i===2?'current-year':'')).join('')+'<td class="'+sign(delta)+'"><span class="delta-value"><span class="delta-track" aria-hidden="true"><i class="'+(delta<0?'negative':'')+'" style="left:'+(delta<0?50-width:50)+'%;width:'+width+'%"></i></span>'+fmt(delta)+'</span></td>'+growthCell(revenue[2],base)+'</tr>';
+  return '<tr><td>'+label+'</td>'+revenue.map((v,i)=>amountCell(v,i===2?'current-year':'')).join('')+'<td class="'+sign(delta)+'"><span class="delta-value"><span class="delta-track" aria-hidden="true"><i class="'+(delta<0?'negative':'')+'" style="left:'+(delta<0?50-width:50)+'%;width:'+width+'%"></i></span><span class="variance-pill">'+fmt(delta)+'</span></span></td>'+growthCell(revenue[2],base,true)+'</tr>';
  }).join('')+'</tbody></table>';
 }
 
