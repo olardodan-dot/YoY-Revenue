@@ -60,7 +60,6 @@ main{max-width:1640px;padding:16px 20px}
 .slicer-actions{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px;background:white;padding-bottom:3px}
 .quarter-table td,.quarter-table th{padding:6px 8px}
 .quarter-table .current-year{background:#eaf3fa}
-.quarter-note{font-size:12px;margin-top:6px}
 .delta-value{display:inline-flex;align-items:center;gap:5px}
 .delta-track{display:inline-block;width:48px;height:10px;background:linear-gradient(to right,transparent 49%,#ccd8e1 49%,#ccd8e1 51%,transparent 51%);position:relative}
 .delta-track i{position:absolute;top:2px;height:6px;background:#227859}
@@ -195,6 +194,13 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
 #summaryPanel>section:not(.revenue-hero)>h2::before{content:'';width:3px;height:13px;border-radius:2px;background:#3186ab}
 @media(max-width:900px){.workspace .revenue-hero{gap:10px;padding:12px}}
 @media(max-width:540px){.workspace .revenue-hero{grid-template-columns:1fr}.hero-revenue strong{font-size:34px}}
+.summary-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:11px}
+.workspace .summary-tables>section{min-width:0;margin:0}
+.summary-tables .summary-wide{grid-column:1/-1}
+.summary-tables h2{display:flex;align-items:center;gap:7px}
+.summary-tables h2::before{content:'';width:3px;height:13px;border-radius:2px;background:#3186ab}
+.summary-tables #coverageTable th,.summary-tables #coverageTable td,.summary-tables #summaryTable th,.summary-tables #summaryTable td{padding:6px 5px;font-size:11px}
+@media(max-width:1120px){.summary-tables{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
@@ -243,9 +249,12 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
   <div id="bars"></div>
  </div>
 </section>
-<section><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div><p class="muted quarter-note" id="quarterNote"></p></section>
+<section><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div></section>
+<div class="summary-tables">
 <section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
 <section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
+<section class="summary-wide"><h2>Revenue by Budget Line Group</h2><div class="scroll" id="summaryBudgetGroupTable"></div></section>
+</div>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
 <section><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
@@ -490,6 +499,7 @@ function render(){
   if(activeTab==='summary'){
    quarterTotals[quarter][slot]+=v;
    addRevenue(coverage,row[8],slot,v);
+   addRevenue(productGroups,row[3],slot,v);
   }
   if(activeTab==='product'){
    const group=row[3], line=row[4];
@@ -531,6 +541,9 @@ function render(){
    .sort(([a],[b])=>(coverageOrder.indexOf(a)+5)%5-(coverageOrder.indexOf(b)+5)%5)
    .map(([name,values])=>[name==='Inside only'?'INSS (Inside only)':name,values]);
   get('coverageTable').innerHTML=tableHtml('Coverage',years,coverageRows);
+  const groupRows=[...productGroups].map(([key,values])=>[data.values[2][key],values])
+   .sort(([a],[b])=>compareBudgetGroups(a,b));
+  get('summaryBudgetGroupTable').innerHTML=tableHtml('Budget Line Group',years,groupRows);
  }
  renderProjection();
 }
@@ -615,7 +628,6 @@ function renderQuarterly(years,totals,date){
  });
  if(!rows.length){
   get('quarterTable').innerHTML='<p>No selected months fall within the cutoff date.</p>';
-  get('quarterNote').textContent='';
   return;
  }
  const max=Math.max(1,...rows.map(r=>Math.abs(r.delta)));
@@ -624,7 +636,6 @@ function renderQuarterly(years,totals,date){
   const width=Math.abs(delta)/max*50;
   return '<tr><td>'+label+'</td>'+revenue.map((v,i)=>amountCell(v,i===2?'current-year':'')).join('')+'<td class="'+sign(delta)+'"><span class="delta-value"><span class="delta-track" aria-hidden="true"><i class="'+(delta<0?'negative':'')+'" style="left:'+(delta<0?50-width:50)+'%;width:'+width+'%"></i></span>'+fmt(delta)+'</span></td>'+growthCell(revenue[2],base)+'</tr>';
  }).join('')+'</tbody></table>';
- get('quarterNote').textContent='Each row compares the same selected months and calendar cutoff in '+years[1]+'.';
 }
 
 function tableHtml(label,years,rows){
