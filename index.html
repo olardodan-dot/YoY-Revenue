@@ -43,6 +43,20 @@ main{max-width:1640px;padding:16px 20px}
  .filter-group{border-top:1px solid #e0e7ee}
 }
 @media(max-width:400px){.cards{grid-template-columns:1fr}}
+
+.filter-heading{padding:8px 9px}
+.filter-heading h2{font-size:14px}
+.filter-heading button{padding:3px 6px;font-size:11px}
+.filter-group{padding:6px 8px 7px;gap:3px}
+.filter-group h3{font-size:11px;margin:0 0 2px}
+.slicer summary{padding:5px 6px;font-size:12px}
+.child-slicer{margin-left:12px}
+.child-slicer::before{content:'';position:absolute;left:-9px;top:0;width:6px;height:12px;border-left:1px solid #b6c8d7;border-bottom:1px solid #b6c8d7;border-radius:0 0 0 3px;pointer-events:none}
+.choices{padding:4px 5px;max-height:180px}
+.choices button{padding:3px 5px;font-size:11px;margin-bottom:2px}
+.filters .choices label{padding:3px 2px;font-size:12px;line-height:1.3}
+.choices input{margin-top:1px}
+.date-filter input{padding:4px 5px;font-size:12px}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><label class="upload">Upload revenue CSV <input id="upload" disabled type="file" accept=".csv,text/csv"></label></header>
 <section id="unlockPanel" style="max-width:430px;margin:32px auto">
@@ -85,6 +99,7 @@ const controls=[];
 for(const [group, indices] of Object.entries(filterGroups)){
  for(const i of indices){
   const menu=document.createElement('details');menu.className='slicer';
+  if(i===1||i===3)menu.classList.add('child-slicer');
   const summary=document.createElement('summary');summary.textContent=labels[i];
   const count=document.createElement('span');summary.append(count);
   const choices=document.createElement('div');choices.className='choices';
