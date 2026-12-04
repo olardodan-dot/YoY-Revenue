@@ -94,8 +94,21 @@ td.negative{background:#fae9eb}
 .sort-actions button:last-child{grid-column:1/-1}
 .sort-actions button{padding:5px 8px;font-size:12px}
 .sort-actions button[aria-pressed="true"]{background:#003b70;color:white;border-color:#003b70}
+.admin-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#adminDialog{width:min(370px,calc(100% - 28px));padding:15px;border:1px solid #ccd7e0;border-radius:6px;color:#14324c}
+#adminDialog::backdrop{background:#132f4890}
+#adminForm label{display:grid;gap:4px;margin:0 0 9px;font-size:13px}
+#adminForm .tools{margin:0}
+#adminStatus:not(:empty){margin-top:8px;font-size:13px}
 </style>
-<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><label class="upload">Upload revenue CSV <input id="upload" disabled type="file" accept=".csv,text/csv"></label></header>
+<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label></div></header>
+<dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
+<h2 id="adminTitle">Admin sign-in</h2>
+<label>Email <input id="adminEmail" type="email" autocomplete="username" required></label>
+<label>Password <input id="adminPassword" type="password" autocomplete="current-password" required></label>
+<div class="tools"><button id="adminSubmit" type="submit">Sign in</button><button id="adminCancel" type="button">Cancel</button></div>
+<p id="adminStatus" class="error" role="status"></p>
+</form></dialog>
 <section id="unlockPanel" style="max-width:430px;margin:32px auto">
  <h2>QIAGEN Internal Use Only</h2>
  <form id="unlockForm"><div class="tools"><label>Dashboard password <input id="password" type="password" required autofocus></label><button id="unlock">Unlock</button></div><p id="unlockStatus" role="status"></p></form>
@@ -153,6 +166,66 @@ const growthCell=(current,prior)=>'<td class="'+sign(prior===0?0:current-prior)+
 const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let data, subRegionsByRegion;
+const adminConfig={url:'https://xebbfidfafzrvxfmgfsg.supabase.co',key:"sb_publishable_YQO25nrxrBWrO6TbT-KyFw_fxyObLM_"};
+let adminUntil=0, adminTimer, publishedData, previewActive=false;
+const adminActive=()=>Date.now()<adminUntil;
+function syncAdmin(){
+ const active=adminActive();
+ get('uploadControl').hidden=!active;
+ get('upload').disabled=!active;
+ get('adminToggle').textContent=active?'Exit admin mode':'Admin sign-in';
+}
+function exitAdmin(){
+ adminUntil=0;
+ clearTimeout(adminTimer);
+ syncAdmin();
+ if(previewActive){
+  previewActive=false;
+  install(publishedData,true);
+ }
+}
+get('adminToggle').onclick=()=>{
+ if(adminActive()){exitAdmin();return;}
+ get('adminStatus').textContent='';
+ get('adminDialog').showModal();
+};
+get('adminCancel').onclick=()=>get('adminDialog').close();
+get('adminDialog').onclose=()=>{get('adminPassword').value='';};
+get('adminForm').onsubmit=async event=>{
+ event.preventDefault();
+ const submit=get('adminSubmit'), status=get('adminStatus'), dialog=get('adminDialog');
+ submit.disabled=true;
+ status.textContent='Signing in…';
+ try{
+  const response=await fetch(adminConfig.url+'/auth/v1/token?grant_type=password',{
+   method:'POST',
+   headers:{apikey:adminConfig.key,'Content-Type':'application/json'},
+   body:JSON.stringify({email:get('adminEmail').value.trim(),password:get('adminPassword').value})
+  });
+  if(!response.ok)throw Error('Sign-in failed. Use your SPIFF admin credentials.');
+  const session=await response.json();
+  if(typeof session.access_token!=='string')throw Error('The sign-in session could not be verified.');
+  const permission=await fetch(adminConfig.url+'/rest/v1/rpc/yoy_revenue_can_preview',{
+   method:'POST',
+   headers:{apikey:adminConfig.key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+   body:'{}'
+  });
+  if(!permission.ok||await permission.json()!==true)throw Error('This account cannot access CSV preview.');
+  const seconds=Number(session.expires_in);
+  if(!Number.isFinite(seconds)||seconds<=0)throw Error('The sign-in session could not be verified.');
+  if(!dialog.open)return;
+  adminUntil=Date.now()+seconds*1000;
+  clearTimeout(adminTimer);
+  adminTimer=setTimeout(exitAdmin,seconds*1000);
+  syncAdmin();
+  dialog.close();
+ }catch(error){
+  status.textContent=error.message;
+ }finally{
+  get('adminPassword').value='';
+  submit.disabled=false;
+ }
+};
 const controls=[];
 for(const [group, indices] of Object.entries(filterGroups)){
  for(const i of indices){
@@ -267,7 +340,7 @@ function install(next,original){
    });
  });
  Object.assign(get('cutoff'),{min:data.asof.slice(0,4)+'-01-01',max:data.asof,value:data.asof});
- get('status').textContent=(original?'Included export':'Uploaded export')+' through '+data.asof+' · mapped regions · revenue in kUSD';
+ get('status').textContent=(original?'Included export':'CSV preview, visible only in this browser')+' through '+data.asof+' · mapped regions · revenue in kUSD';
  render();
 }
 function syncSubRegionOptions(){
@@ -517,10 +590,15 @@ function parseCsv(source){
  return {asof,values,accounts,rows:[...grouped].map(([key,v])=>{const parts=key.split(',').map(Number);const account=parts.pop();return [...parts,v,account];})};
 }
 get('upload').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;
+ const file=e.target.files[0];
+ if(!file||!adminActive())return;
  get('error').textContent='';
- try{install(parseCsv((await file.text()).replace(/^\uFEFF/,'')),false);}
- catch(error){get('error').textContent=error.message;}
+ try{
+  const csv=await file.text();
+  if(!adminActive())return;
+  install(parseCsv(csv.replace(/^\uFEFF/,'')),false);
+  previewActive=true;
+ }catch(error){get('error').textContent=error.message;}
  finally{e.target.value='';}
 };
 get('unlockForm').onsubmit=async event=>{
@@ -540,11 +618,13 @@ get('unlockForm').onsubmit=async event=>{
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
   const decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
   const stream=new Blob([decrypted]).stream().pipeThrough(new DecompressionStream('gzip'));
-  install(await new Response(stream).json(),true);
+  publishedData=await new Response(stream).json();
+  install(publishedData,true);
   get('password').value='';
   get('unlockPanel').hidden=true;
   get('dashboard').hidden=false;
-  get('upload').disabled=false;
+  get('adminTools').hidden=false;
+  syncAdmin();
  }catch(error){
   status.textContent=error.name==='OperationError'?'Incorrect password.':error.message;
  }finally{
