@@ -88,7 +88,8 @@ main{max-width:1640px;padding:16px 20px}
 <div class="cards" id="cards"></div>
 <div id="summaryPanel"><section><h2>Revenue through the same calendar date</h2><div id="bars"></div></section>
 <section><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div><p class="muted quarter-note" id="quarterNote"></p></section>
-<section><div class="tools"><h2>Revenue by</h2><select id="dimension" aria-label="Breakdown dimension"></select></div><div class="scroll" id="summaryTable"></div></section>
+<section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
+<section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
 <section><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <section id="productPanel" hidden><h2>Revenue by Budget Line</h2><div class="scroll" id="productTable"></div></section>
 <section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
@@ -114,7 +115,6 @@ for(const [group, indices] of Object.entries(filterGroups)){
   const choices=document.createElement('div');choices.className='choices';
   menu.append(summary,choices);get(group).append(menu);
   controls[i]={menu,choices,count,selected:new Set(),inputs:[]};
-  get('dimension').add(new Option(labels[i],i));
  }
 }
 function updateCount(control){
@@ -139,7 +139,6 @@ document.addEventListener('keydown',event=>{
   }
  });
 });
-get('dimension').value='0';get('dimension').onchange=render;
 const tabs=['summary','product','account'];
 let activeTab='summary';
 let accountPage=0, accountRows=[], comparisonYears=[];
@@ -224,8 +223,8 @@ function render(){
  if(!data||!date)return;
  syncSubRegionOptions();
  const year=Number(date.slice(0,4)), end=Number(date.slice(5).replace('-',''));
- const years=[year-2,year-1,year], totals=[0,0,0], groups=new Map();
- const dimension=activeTab==='product'?3:Number(get('dimension').value);
+ const years=[year-2,year-1,year], totals=[0,0,0], groups=new Map(), coverage=new Map();
+ const dimension=activeTab==='product'?3:0;
  const quarterTotals=Array.from({length:4},()=>[0,0,0]);
  const selected=controls.map((control,i)=>[control.selected,i+1]).filter(([values])=>values.size);
  for(const row of data.rows){
@@ -234,9 +233,11 @@ function render(){
   const quarter=Math.floor((Math.floor(row[0]%10000/100)-1)/3);
   if(row[0]%10000>end)continue;
   const v=row[10], key=activeTab==='account'?row[11]:row[dimension+1];totals[slot]+=v;
-  if(activeTab==='summary')quarterTotals[quarter][slot]+=v;
-  if(!groups.has(key))groups.set(key,[0,0,0]);
-  groups.get(key)[slot]+=v;
+  if(activeTab==='summary'){
+   quarterTotals[quarter][slot]+=v;
+   addRevenue(coverage,row[8],slot,v);
+  }
+  addRevenue(groups,key,slot,v);
  }
  get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
  const max=Math.max(1,...totals.map(Math.abs));
@@ -252,8 +253,17 @@ function render(){
  }
  if(activeTab==='summary'){
   renderQuarterly(years,quarterTotals,date);
+  const coverageOrder=['Inside only','Transitional','Field only','Unclassified'];
+  const coverageRows=[...coverage].map(([key,values])=>[data.values[7][key],values])
+   .sort(([a],[b])=>(coverageOrder.indexOf(a)+5)%5-(coverageOrder.indexOf(b)+5)%5)
+   .map(([name,values])=>[name==='Inside only'?'INSS (Inside only)':name,values]);
+  get('coverageTable').innerHTML=tableHtml('Coverage',years,coverageRows);
  }
  renderProjection();
+}
+function addRevenue(groups,key,slot,value){
+ if(!groups.has(key))groups.set(key,[0,0,0]);
+ groups.get(key)[slot]+=value;
 }
 function quarterPeriods(date,selectedMonths){
  const [year,cutoffMonth,cutoffDay]=date.split('-').map(Number);
