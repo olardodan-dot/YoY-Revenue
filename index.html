@@ -200,6 +200,39 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
 .summary-tables h2::before{content:'';width:3px;height:13px;border-radius:2px;background:#3186ab}
 .workspace .summary-tables th,.workspace .summary-tables td{padding:6px 5px;font-size:11px}
 @media(max-width:1120px){.summary-tables{grid-template-columns:minmax(0,1fr)}}
+
+body{background:radial-gradient(ellipse at 88% 0%,#dcecf7 0,transparent 48%),#eef4f8}
+header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px solid #61bfd0}
+.dashboard-layout{gap:16px}
+.filter-sidebar{border-color:#c6dae9;box-shadow:0 5px 15px #153b5b0d}
+.filter-heading{background:#153a58;color:#f7fcff;border-bottom:0}
+.filter-heading h2{color:inherit}
+.filter-heading button{color:#183e5b;background:#eef7fc;border-color:#a5c1d5}
+.filter-group{padding-top:7px;padding-bottom:8px}
+.filter-group h3,.sidebar-sorting h3{color:#496b84}
+.slicer summary{border-color:#d7e3ed;border-radius:5px}
+.slicer.has-selection summary{box-shadow:inset 2px 0 #23739e}
+.tabs{display:flex;width:max-content;max-width:100%;background:#dbe8f2;border:1px solid #ccdfed;border-radius:8px;padding:3px;gap:3px}
+.tabs button{border:1px solid transparent;background:transparent;color:#254f6e;border-radius:5px;padding:5px 12px}
+.tabs button[aria-pressed="true"]{color:#123c5b;background:#fff;border-color:#c4d9e8;box-shadow:0 1px 4px #10355220}
+.workspace .revenue-hero{box-shadow:0 7px 17px #10263e32}
+.workspace .data-panel{padding:0;overflow:hidden;border:1px solid #c8dce9;border-radius:9px;box-shadow:0 3px 9px #123a5a0c}
+.workspace .data-panel>h2,.workspace .data-panel>.tools:first-child{margin:0;padding:8px 11px;background:linear-gradient(100deg,#dcecf8,#eff6fb);border-bottom:1px solid #cbddea;color:#173e5d;font-size:14px;min-height:34px}
+.workspace .data-panel>h2{display:flex;align-items:center;gap:7px}
+.workspace .data-panel>h2::before{content:'';width:3px;height:14px;border-radius:2px;background:#3388aa;flex:none}
+#summaryPanel .data-panel:has(#quarterTable)>h2,#productPanel .data-panel:has(#productBridge)>h2{background:linear-gradient(98deg,#173d5c,#245877);color:#f2f9fd;border-color:#173d5c}
+#summaryPanel .data-panel:has(#quarterTable)>h2::before,#productPanel .data-panel:has(#productBridge)>h2::before{background:#79cbdd}
+.workspace .data-panel>div.scroll>table{margin:0}
+.workspace .data-panel th{background:#f6f9fc;border-bottom-color:#dce8f0}
+.workspace .data-panel th:nth-child(4),.workspace .data-panel td:nth-child(4){font-weight:700}
+.workspace .data-panel td:nth-child(5){border-left:1px solid #e1eaf1}
+.workspace .data-panel .product-group td{border-top-color:#bfd3e3}
+.workspace .data-panel .product-group td:first-child{background:#e0ecf5;color:#184665}
+.workspace #productBridge{padding:12px 10px 8px}
+#accountPanel>.tools:last-child{margin:0;padding:8px 10px;border-top:1px solid #e5edf3;background:#f7fafd}
+.summary-tables{gap:11px;align-items:start}
+.workspace .summary-tables th,.workspace .summary-tables td{padding:6px 6px}
+@media(max-width:760px){.dashboard-layout{gap:10px}.workspace .data-panel>h2,.workspace .data-panel>.tools:first-child{padding:7px 9px}}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
@@ -248,19 +281,19 @@ button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
   <div id="bars"></div>
  </div>
 </section>
-<section><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div></section>
+<section class="data-panel"><h2>Quarterly revenue · YoY</h2><div class="scroll" id="quarterTable"></div></section>
 <div class="summary-tables">
-<section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
-<section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
-<section><h2>Revenue by Budget Line Group</h2><div class="scroll" id="summaryBudgetGroupTable"></div></section>
-<section><h2>Revenue by Account Classification</h2><div class="scroll" id="accountClassificationTable"></div></section>
+<section class="data-panel"><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
+<section class="data-panel"><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
+<section class="data-panel"><h2>Revenue by Budget Line Group</h2><div class="scroll" id="summaryBudgetGroupTable"></div></section>
+<section class="data-panel"><h2>Revenue by Account Classification</h2><div class="scroll" id="accountClassificationTable"></div></section>
 </div>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
-<section><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
-<section><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
+<section class="data-panel"><h2>YoY revenue bridge by Budget Line Group</h2><div class="scroll" id="productBridge"></div></section>
+<section class="data-panel"><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
 </div>
-<section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
+<section class="data-panel" id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
 </div></div>
 </main>
 
