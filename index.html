@@ -102,6 +102,76 @@ td.negative{background:#fae9eb}
 #adminStatus:not(:empty){margin-top:8px;font-size:13px}
 #publishStatus{font-size:12px;margin:0}
 #publishStatus:empty{display:none}
+
+:root{--ink:#17334d;--muted:#4d6478;--line:#dbe5ed;--paper:#fff;--blue:#124b78;--deep:#123a5a}
+body{background:#f2f6f9;color:var(--ink);font-family:Inter,system-ui,sans-serif}
+header{background:linear-gradient(112deg,#133953,#1b4e72);padding:13px clamp(14px,3vw,34px);border-bottom:3px solid #55abc1}
+h1{font-size:21px;line-height:1.25;letter-spacing:-.025em}
+header p{font-size:12px;color:#dcebf4;margin-top:3px}
+header button,.upload{border-color:#a9c5d7;background:#f5faff;color:#163d5a;font-size:12px}
+header button:disabled{opacity:.65}
+main{padding:15px clamp(12px,2vw,24px) 24px}
+.dashboard-layout{grid-template-columns:minmax(215px,232px) minmax(0,1fr);gap:14px}
+.filter-sidebar{background:#fbfdff;border-color:var(--line);border-radius:9px;box-shadow:0 2px 7px #23435c0b}
+.filter-heading{background:#edf4f9;border-radius:8px 8px 0 0;border-color:var(--line);padding:9px 10px}
+.filter-heading h2{letter-spacing:-.02em}
+.filter-group{border-color:#e9eef3}
+.filter-group h3,.sidebar-sorting h3{color:#476377;font-size:11px;font-weight:700}
+.slicer summary{border-color:#d5e0e9;background:white}
+.slicer summary:hover{background:#f0f6fb}
+.slicer.has-selection summary{border-color:#6da0bf;background:#e5f1f9}
+button,select,input{border-color:#c5d6e3}
+button:not(:disabled):hover{border-color:#6d9abc;cursor:pointer}
+:focus-visible{outline:2px solid #197aaf;outline-offset:2px}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;border:0;margin-bottom:10px}
+.tabs button{background:#e7eff5;border:1px solid #dae5ed;border-radius:6px;padding:6px 11px;font-size:12px;font-weight:650}
+.tabs button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:white}
+.workspace section,.workspace .card{border-color:var(--line);border-radius:9px;box-shadow:0 2px 8px #17334d08}
+.workspace section{padding:13px 14px;margin-bottom:11px}
+.workspace section h2{font-size:15px;letter-spacing:-.015em;color:#163d5a;margin-bottom:8px}
+.workspace .tools h2{margin-bottom:0}
+.cards{gap:8px;margin-bottom:10px}
+.workspace .card{padding:10px 12px;margin-bottom:0;background:#fff}
+.card>span{font-size:12px;font-weight:650;color:#49677e}
+.card strong{font-size:clamp(18px,2.18vw,27px);font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1.2;margin:4px 0 2px}
+.card small{font-size:11px;color:#546d81}
+.workspace .card.current-period{background:linear-gradient(115deg,#e1edf6,#f3f9fc);border-color:#9bbcd3;box-shadow:inset 3px 0 #23709d}
+.current-period strong{color:#123d5e}
+#bars .bar-row{grid-template-columns:46px minmax(0,1fr) 98px;margin:7px 0;font-size:12px}
+#bars .bar-row:last-child{font-weight:700}
+#bars .bar-row>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.track{background:#edf2f6;border-radius:8px}
+.bar{height:8px;background:#6091b0;border-radius:8px}
+.bar-row:nth-child(2) .bar{background:#347ca6}
+.bar-row:last-child .bar{background:#155478}
+.workspace table{font-size:12px;font-variant-numeric:tabular-nums}
+.workspace th{background:#edf3f8;color:#2d5069;font-size:11px;letter-spacing:.01em}
+.workspace th,.workspace td{padding:6px 8px;border-bottom:1px solid #e8eff4}
+.workspace tbody tr:nth-child(even) td:not(.positive):not(.negative):not(.current-year){background:#f8fafc}
+.workspace tbody tr:hover td:not(.positive):not(.negative):not(.current-year){background:#eef5fa}
+.workspace tr.product-group td:first-child{background:#e7eff6}
+.workspace td.negative{background:#fae9ed;color:#783147}
+.workspace td.positive{background:#e8f4ec;color:#245540}
+.workspace .quarter-table .current-year{background:#e5f0f8}
+.workspace .product-line td:first-child{padding-left:21px}
+#unlockPanel{width:calc(100% - 28px);border-radius:10px;box-shadow:0 10px 26px #17426916}
+#unlockPanel h2{font-size:17px}
+#unlockPanel .tools{margin:0}
+#unlockPanel input{margin-left:4px}
+#unlockPanel button,#publishRevenue:not(:disabled){background:var(--deep);color:white;border-color:var(--deep)}
+@media(max-width:760px){
+ .dashboard-layout{grid-template-columns:minmax(0,1fr)}
+ .workspace section{padding:11px 10px}
+ .workspace .card{padding:8px}
+}
+@media(max-width:480px){
+ .cards{grid-template-columns:minmax(0,1fr)}
+ .workspace .card{display:grid;grid-template-columns:1fr auto;column-gap:6px;align-items:center}
+ .card strong{margin:0;grid-row:span 2}
+ .card small{grid-column:1}
+ #unlockPanel label{display:grid;gap:5px}
+ #unlockPanel input{margin-left:0;width:100%}
+}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
@@ -395,7 +465,7 @@ function render(){
    addRevenue(groups,activeTab==='account'?row[11]:row[1],slot,v);
   }
  }
- get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
+ get('cards').innerHTML=years.map((y,i)=>'<div class="card'+(i===years.length-1?' current-period':'')+'"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
  const max=Math.max(1,...totals.map(Math.abs));
  get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div>'+'<span>'+fmt(totals[i])+'</span></div>').join('');
  const rows=[...groups].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]));
