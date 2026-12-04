@@ -100,8 +100,10 @@ td.negative{background:#fae9eb}
 #adminForm label{display:grid;gap:4px;margin:0 0 9px;font-size:13px}
 #adminForm .tools{margin:0}
 #adminStatus:not(:empty){margin-top:8px;font-size:13px}
+#publishStatus{font-size:12px;margin:0}
+#publishStatus:empty{display:none}
 </style>
-<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label></div></header>
+<header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><div id="adminTools" class="admin-tools" hidden><button id="adminToggle" type="button">Admin sign-in</button><label class="upload" id="uploadControl" hidden>Preview revenue CSV <input id="upload" type="file" disabled accept=".csv,text/csv"></label><button id="publishRevenue" type="button" hidden disabled>Publish updates</button><p id="publishStatus" role="status"></p></div></header>
 <dialog id="adminDialog" aria-labelledby="adminTitle"><form id="adminForm">
 <h2 id="adminTitle">Admin sign-in</h2>
 <label>Email <input id="adminEmail" type="email" autocomplete="username" required></label>
@@ -167,22 +169,27 @@ const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let data, subRegionsByRegion;
 const adminConfig={url:'https://xebbfidfafzrvxfmgfsg.supabase.co',key:"sb_publishable_YQO25nrxrBWrO6TbT-KyFw_fxyObLM_"};
-let adminUntil=0, adminTimer, publishedData, previewActive=false;
+let adminUntil=0, adminTimer, adminToken, publishedData, draftData, viewerMaterial, revision=0, publishBusy=false;
 const adminActive=()=>Date.now()<adminUntil;
 function syncAdmin(){
  const active=adminActive();
  get('uploadControl').hidden=!active;
- get('upload').disabled=!active;
+ get('upload').disabled=!active||publishBusy;
+ get('publishRevenue').hidden=!active;
+ get('publishRevenue').disabled=!active||!draftData||publishBusy;
+ get('adminToggle').disabled=publishBusy;
  get('adminToggle').textContent=active?'Exit admin mode':'Admin sign-in';
 }
 function exitAdmin(){
  adminUntil=0;
+ adminToken=undefined;
  clearTimeout(adminTimer);
- syncAdmin();
- if(previewActive){
-  previewActive=false;
+ if(draftData){
+  draftData=undefined;
   install(publishedData,true);
+  get('publishStatus').textContent='';
  }
+ syncAdmin();
 }
 get('adminToggle').onclick=()=>{
  if(adminActive()){exitAdmin();return;}
@@ -214,6 +221,7 @@ get('adminForm').onsubmit=async event=>{
   const seconds=Number(session.expires_in);
   if(!Number.isFinite(seconds)||seconds<=0)throw Error('The sign-in session could not be verified.');
   if(!dialog.open)return;
+  adminToken=session.access_token;
   adminUntil=Date.now()+seconds*1000;
   clearTimeout(adminTimer);
   adminTimer=setTimeout(exitAdmin,seconds*1000);
@@ -340,7 +348,7 @@ function install(next,original){
    });
  });
  Object.assign(get('cutoff'),{min:data.asof.slice(0,4)+'-01-01',max:data.asof,value:data.asof});
- get('status').textContent=(original?'Included export':'CSV preview, visible only in this browser')+' through '+data.asof+' · mapped regions · revenue in kUSD';
+ get('status').textContent=(original?(revision?'Published export':'Included export'):'CSV preview, visible only in this browser')+' through '+data.asof+' · mapped regions · revenue in kUSD';
  render();
 }
 function syncSubRegionOptions(){
@@ -591,15 +599,72 @@ function parseCsv(source){
 }
 get('upload').onchange=async e=>{
  const file=e.target.files[0];
- if(!file||!adminActive())return;
+ if(!file||!adminActive()||publishBusy)return;
  get('error').textContent='';
  try{
   const csv=await file.text();
-  if(!adminActive())return;
-  install(parseCsv(csv.replace(/^\uFEFF/,'')),false);
-  previewActive=true;
+  if(!adminActive()||publishBusy)return;
+  const next=parseCsv(csv.replace(/^\uFEFF/,''));
+  install(next,false);
+  draftData=next;
+  get('publishStatus').textContent='CSV preview ready.';
+  syncAdmin();
  }catch(error){get('error').textContent=error.message;}
  finally{e.target.value='';}
+};
+async function revenueRpc(name,body,token){
+ const headers={apikey:adminConfig.key,'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const response=await fetch(adminConfig.url+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(body)});
+ let result;
+ try{result=await response.json();}catch{throw Error('Supabase returned an unreadable response.');}
+ if(!response.ok)throw Error(result?.message||'Supabase could not complete the request.');
+ return result;
+}
+async function snapshotKey(material,salt,usage){
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,[usage]);
+}
+function decodeSnapshot(text){
+ return Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+}
+async function openSnapshot(text,material){
+ const bytes=decodeSnapshot(text);
+ const key=await snapshotKey(material,bytes.slice(0,16),'decrypt');
+ const decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
+ const stream=new Blob([decrypted]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).json();
+}
+async function encryptSnapshot(payload,material){
+ const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await snapshotKey(material,salt,'encrypt');
+ const stream=new Blob([JSON.stringify(payload)]).stream().pipeThrough(new CompressionStream('gzip'));
+ const compressed=await new Response(stream).arrayBuffer();
+ const ciphertext=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,compressed));
+ const packed=new Uint8Array(28+ciphertext.length);
+ packed.set(salt);packed.set(iv,16);packed.set(ciphertext,28);
+ const encoded=[];
+ for(let i=0;i<packed.length;i+=24576)encoded.push(btoa(String.fromCharCode(...packed.subarray(i,i+24576))));
+ return encoded.join('');
+}
+get('publishRevenue').onclick=async()=>{
+ if(!adminActive()||!adminToken||!draftData||publishBusy)return;
+ const draft=draftData, token=adminToken;
+ const status=get('publishStatus');
+ publishBusy=true;
+ syncAdmin();
+ status.textContent='Publishing…';
+ try{
+  const ciphertext=await encryptSnapshot(draft,viewerMaterial);
+  if(!adminActive()||token!==adminToken)throw Error('Sign in again before publishing.');
+  const result=await revenueRpc('publish_yoy_revenue',{new_ciphertext:ciphertext,expected_revision:revision},token);
+  if(!Number.isSafeInteger(result?.revision)||result.revision!==revision+1)throw Error('Could not confirm publication. Reload to check the published snapshot.');
+  revision=result.revision;
+  publishedData=draft;
+  draftData=undefined;
+  install(publishedData,true);
+  status.textContent='Published. Viewers will see the update the next time they open the dashboard.';
+ }catch(error){status.textContent=error.message;}
+ finally{publishBusy=false;syncAdmin();}
 };
 get('unlockForm').onsubmit=async event=>{
  event.preventDefault();
@@ -608,17 +673,22 @@ get('unlockForm').onsubmit=async event=>{
  status.textContent='Loading dashboard…';
  try{
   const password=get('password').value;
-  const parts=await Promise.all(Array.from({length:12},async (_,index)=>{
-   const response=await fetch('revenue-'+String(index).padStart(2,'0')+'.enc');
-   if(!response.ok)throw Error('Revenue data is unavailable. Try refreshing the page.');
-   return response.text();
-  }));
-  const bytes=Uint8Array.from(atob(parts.join('')),c=>c.charCodeAt(0));
+  const snapshot=await revenueRpc('read_yoy_revenue_with_password',{viewer_password:password});
+  if(!snapshot)throw Error('Incorrect password.');
+  if(!Number.isSafeInteger(snapshot.revision)||snapshot.revision<0)throw Error('The published dashboard response is invalid.');
   const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
-  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
-  const decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
-  const stream=new Blob([decrypted]).stream().pipeThrough(new DecompressionStream('gzip'));
-  publishedData=await new Response(stream).json();
+  let ciphertext=snapshot.ciphertext;
+  if(snapshot.revision===0&&ciphertext===null){
+   const parts=await Promise.all(Array.from({length:12},async (_,index)=>{
+    const response=await fetch('revenue-'+String(index).padStart(2,'0')+'.enc');
+    if(!response.ok)throw Error('The included export is unavailable.');
+    return response.text();
+   }));
+   ciphertext=parts.join('');
+  }
+  publishedData=await openSnapshot(ciphertext,material);
+  viewerMaterial=material;
+  revision=snapshot.revision;
   install(publishedData,true);
   get('password').value='';
   get('unlockPanel').hidden=true;
