@@ -65,6 +65,12 @@ main{max-width:1640px;padding:16px 20px}
 .delta-track{display:inline-block;width:48px;height:10px;background:linear-gradient(to right,transparent 49%,#ccd8e1 49%,#ccd8e1 51%,transparent 51%);position:relative}
 .delta-track i{position:absolute;top:2px;height:6px;background:#227859}
 .delta-track i.negative{background:#ab4051}
+td.positive,.figure.positive{background:#e8f4eb}
+td.negative,.figure.negative{background:#fae9eb}
+.figure{padding:1px 4px;border-radius:3px}
+.product-group td{font-weight:650;border-top:2px solid #d1dde6}
+.product-group td:first-child{background:#edf3f8}
+.product-line td:first-child{padding-left:24px}
 </style>
 <header><div><h1>NA YoY Revenue</h1><p id="status" role="status">Enter the dashboard password to continue.</p></div><label class="upload">Upload revenue CSV <input id="upload" disabled type="file" accept=".csv,text/csv"></label></header>
 <section id="unlockPanel" style="max-width:430px;margin:32px auto">
@@ -91,7 +97,7 @@ main{max-width:1640px;padding:16px 20px}
 <section><h2>Revenue by Region</h2><div class="scroll" id="summaryTable"></div></section>
 <section><h2>Revenue by Coverage</h2><div class="scroll" id="coverageTable"></div></section>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
-<section id="productPanel" hidden><h2>Revenue by Budget Line</h2><div class="scroll" id="productTable"></div></section>
+<section id="productPanel" hidden><h2>Revenue by Budget Line Group and Budget Line</h2><div class="scroll" id="productTable"></div></section>
 <section id="accountPanel" hidden><div class="tools"><h2>Revenue by Account</h2><label>Find account <input id="accountSearch" type="search" placeholder="Name or CPC ID"></label></div><div class="scroll" id="accountTable"></div><div class="tools"><button id="prevAccounts">Previous</button><span id="accountCount" role="status"></span><button id="nextAccounts">Next</button></div></section>
 </div></div>
 </main>
@@ -102,6 +108,10 @@ const labels=['Region','Sub-Region','Budget Line Group','Budget Line','Classific
 const filterGroups={territoryFilters:[0,1,6,5,7],productFilters:[2,3],accountFilters:[4],periodFilters:[8]};
 const number=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:1,maximumFractionDigits:1});
 const fmt=n=>number.format(n/1e6);
+const sign=n=>n<0?'negative':n>0?'positive':'neutral';
+const figure=(amount,text)=>'<span class="figure '+sign(amount)+'">'+text+'</span>';
+const amountCell=(amount,extra='')=>'<td class="'+extra+' '+sign(amount)+'">'+fmt(amount)+'</td>';
+const growthCell=(current,prior)=>'<td class="'+sign(prior===0?0:current-prior)+'">'+rate(current,prior)+'</td>';
 const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let data, subRegionsByRegion;
@@ -224,7 +234,7 @@ function render(){
  syncSubRegionOptions();
  const year=Number(date.slice(0,4)), end=Number(date.slice(5).replace('-',''));
  const years=[year-2,year-1,year], totals=[0,0,0], groups=new Map(), coverage=new Map();
- const dimension=activeTab==='product'?3:0;
+ const productGroups=new Map(), productLines=new Map();
  const quarterTotals=Array.from({length:4},()=>[0,0,0]);
  const selected=controls.map((control,i)=>[control.selected,i+1]).filter(([values])=>values.size);
  for(const row of data.rows){
@@ -232,24 +242,38 @@ function render(){
   if(slot<0||slot>2||selected.some(([values,i])=>!values.has(row[i])))continue;
   const quarter=Math.floor((Math.floor(row[0]%10000/100)-1)/3);
   if(row[0]%10000>end)continue;
-  const v=row[10], key=activeTab==='account'?row[11]:row[dimension+1];totals[slot]+=v;
+  const v=row[10];totals[slot]+=v;
   if(activeTab==='summary'){
    quarterTotals[quarter][slot]+=v;
    addRevenue(coverage,row[8],slot,v);
   }
-  addRevenue(groups,key,slot,v);
+  if(activeTab==='product'){
+   const group=row[3], line=row[4];
+   if(!productLines.has(group))productLines.set(group,new Map());
+   addRevenue(productGroups,group,slot,v);
+   addRevenue(productLines.get(group),line,slot,v);
+  }else{
+   addRevenue(groups,activeTab==='account'?row[11]:row[1],slot,v);
+  }
  }
- get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+fmt(totals[i])+'</strong><small>kUSD'+(i?' · '+rate(totals[i],totals[i-1])+' YoY':'')+'</small></div>').join('');
+ get('cards').innerHTML=years.map((y,i)=>'<div class="card"><span>'+y+' through '+date.slice(5)+'</span><strong>'+figure(totals[i],fmt(totals[i]))+'</strong><small>kUSD'+(i?' · '+figure(totals[i-1]===0?0:totals[i]-totals[i-1],rate(totals[i],totals[i-1])+' YoY'):'')+'</small></div>').join('');
  const max=Math.max(1,...totals.map(Math.abs));
- get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div><span>'+fmt(totals[i])+'</span></div>').join('');
+ get('bars').innerHTML=years.map((y,i)=>'<div class="bar-row"><span>'+y+'</span><div class="track"><div class="bar" style="width:'+Math.abs(totals[i])/max*100+'%"></div></div>'+figure(totals[i],fmt(totals[i]))+'</div>').join('');
  const rows=[...groups].sort((a,b)=>Math.abs(b[1][2]-b[1][1])-Math.abs(a[1][2]-a[1][1]));
  if(activeTab==='account'){
   comparisonYears=years;
   accountRows=rows.map(([key,values])=>[data.accounts[key],values]);
   accountPage=0;
   renderAccounts();
+ }else if(activeTab==='product'){
+  const byLabel=(a,b,dimension)=>data.values[dimension][a[0]].localeCompare(data.values[dimension][b[0]]);
+  const productRows=[...productGroups].sort((a,b)=>byLabel(a,b,2)).flatMap(([group,values])=>[
+   [data.values[2][group],values,'product-group'],
+   ...[...productLines.get(group)].sort((a,b)=>byLabel(a,b,3)).map(([line,amounts])=>[data.values[3][line],amounts,'product-line'])
+  ]);
+  get('productTable').innerHTML=tableHtml('Budget Line Group / Budget Line',years,productRows);
  }else{
-  get(activeTab+'Table').innerHTML=tableHtml(labels[dimension],years,rows.map(([key,values])=>[data.values[dimension][key],values]));
+  get('summaryTable').innerHTML=tableHtml('Region',years,rows.map(([key,values])=>[data.values[0][key],values]));
  }
  if(activeTab==='summary'){
   renderQuarterly(years,quarterTotals,date);
@@ -306,13 +330,13 @@ function renderQuarterly(years,totals,date){
  const basis='vs. '+years[1];
  get('quarterTable').innerHTML='<table class="quarter-table"><thead><tr><th>Quarter</th>'+years.map((y,i)=>'<th'+(i===2?' class="current-year"':'')+'>'+y+' kUSD</th>').join('')+'<th>Δ kUSD '+basis+'</th><th>YoY %</th></tr></thead><tbody>'+rows.map(({label,revenue,base,delta})=>{
   const width=Math.abs(delta)/max*50;
-  return '<tr><td>'+label+'</td>'+revenue.map((v,i)=>'<td'+(i===2?' class="current-year"':'')+'>'+fmt(v)+'</td>').join('')+'<td><span class="delta-value"><span class="delta-track" aria-hidden="true"><i class="'+(delta<0?'negative':'')+'" style="left:'+(delta<0?50-width:50)+'%;width:'+width+'%"></i></span>'+fmt(delta)+'</span></td><td>'+rate(revenue[2],base)+'</td></tr>';
+  return '<tr><td>'+label+'</td>'+revenue.map((v,i)=>amountCell(v,i===2?'current-year':'')).join('')+'<td class="'+sign(delta)+'"><span class="delta-value"><span class="delta-track" aria-hidden="true"><i class="'+(delta<0?'negative':'')+'" style="left:'+(delta<0?50-width:50)+'%;width:'+width+'%"></i></span>'+fmt(delta)+'</span></td>'+growthCell(revenue[2],base)+'</tr>';
  }).join('')+'</tbody></table>';
  get('quarterNote').textContent='Each row compares the same selected months and calendar cutoff in '+years[1]+'.';
 }
 
 function tableHtml(label,years,rows){
- const body=rows.map(([name,v])=>'<tr><td>'+esc(name)+'</td>'+v.map(n=>'<td>'+fmt(n)+'</td>').join('')+'<td>'+fmt(v[2]-v[1])+'</td><td>'+rate(v[2],v[1])+'</td></tr>').join('');
+ const body=rows.map(([name,v,style=''])=>'<tr class="'+style+'"><td>'+esc(name)+'</td>'+v.map(n=>amountCell(n)).join('')+amountCell(v[2]-v[1])+growthCell(v[2],v[1])+'</tr>').join('');
  return '<table><thead><tr><th>'+label+'</th>'+years.map(y=>'<th>'+y+' kUSD</th>').join('')+'<th>YoY Δ kUSD</th><th>YoY %</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 function renderAccounts(){
