@@ -234,8 +234,8 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 @media(max-width:1120px){.summary-tables{grid-auto-rows:auto}}
 .workspace .summary-tables th,.workspace .summary-tables td{padding:6px 6px}
 @media(max-width:760px){.dashboard-layout{gap:10px}.workspace .data-panel>h2,.workspace .data-panel>.tools:first-child{padding:7px 9px}}
-.workspace .summary-tables .data-panel>h2{background:linear-gradient(98deg,#173d5c,#245877);color:#f2f9fd;border-color:#173d5c}
-.workspace .summary-tables .data-panel>h2::before{background:#79cbdd}
+.workspace .summary-tables .data-panel:not(.classification-panel)>h2{background:linear-gradient(98deg,#173d5c,#245877);color:#f2f9fd;border-color:#173d5c}
+.workspace .summary-tables .data-panel:not(.classification-panel)>h2::before{background:#79cbdd}
 .summary-chart{padding:7px 10px 6px;border-bottom:1px solid #dde8f0}
 .summary-chart-header{display:flex;justify-content:space-between;gap:5px;align-items:baseline;margin-bottom:3px;font-size:11px}
 .summary-chart-header strong{color:#214964}
@@ -253,8 +253,8 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 .summary-chart-value{white-space:nowrap;text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
 .summary-chart-value.positive{color:#245540}
 .summary-chart-value.negative{color:#783147}
-.workspace .summary-tables td.positive,.workspace .summary-tables td.negative{background:transparent}
-.workspace .summary-tables tbody tr:nth-child(even) td{background:#f8fafc}
+.workspace .summary-tables section:not(.classification-panel) td.positive,.workspace .summary-tables section:not(.classification-panel) td.negative{background:transparent}
+.workspace .summary-tables section:not(.classification-panel) tbody tr:nth-child(even) td{background:#f8fafc}
 .summary-tables .variance-pill{display:inline-block;padding:1px 3px;border-radius:3px}
 .summary-tables .positive .variance-pill{background:#e8f4ec;color:#245540}
 .summary-tables .negative .variance-pill{background:#fae9ed;color:#783147}
@@ -312,7 +312,7 @@ header{background:linear-gradient(100deg,#102c45,#17496a);border-bottom:2px soli
 <section class="data-panel"><h2>Revenue by Coverage</h2><div class="summary-chart" id="coverageChart"></div><div class="scroll" id="coverageTable"></div></section>
 <section class="data-panel"><h2>Revenue by Region</h2><div class="summary-chart" id="regionChart"></div><div class="scroll" id="summaryTable"></div></section>
 <section class="data-panel"><h2>Revenue by Budget Line Group</h2><div class="summary-chart" id="budgetGroupChart"></div><div class="scroll" id="summaryBudgetGroupTable"></div></section>
-<section class="data-panel"><h2>Revenue by Account Classification</h2><div class="summary-chart" id="classificationChart"></div><div class="scroll" id="accountClassificationTable"></div></section>
+<section class="data-panel classification-panel"><h2>Revenue by Account Classification</h2><div class="scroll" id="accountClassificationTable"></div></section>
 </div>
 <section hidden><h2>December 2026 projection · full export scope</h2><p id="projection"></p><p id="scope" class="muted"></p><details><summary>Historical ratios and 2025 backtest</summary><div class="scroll" id="history"></div><p id="backtest" class="muted"></p></details></section></div>
 <div id="productPanel" hidden>
@@ -608,9 +608,9 @@ function render(){
   const panels=[
    ['coverageTable','coverageChart','Coverage',coverageRows],
    ['summaryTable','regionChart','Region',regionRows],
-   ['summaryBudgetGroupTable','budgetGroupChart','Budget Line Group',groupRows],
-   ['accountClassificationTable','classificationChart','Account Classification',classificationRows]
+   ['summaryBudgetGroupTable','budgetGroupChart','Budget Line Group',groupRows]
   ];
+  get('accountClassificationTable').innerHTML=tableHtml('Account Classification',years,classificationRows);
   const changes=panels.flatMap(([, , , entries])=>entries.map(([,v])=>v[2]-v[1]));
   const gain=Math.max(0,...changes), loss=-Math.min(0,...changes);
   const pos=Math.max(gain,loss*.2,1), neg=Math.max(loss,gain*.2,1);
