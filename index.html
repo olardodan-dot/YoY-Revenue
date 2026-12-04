@@ -99,7 +99,7 @@ main{max-width:1640px;padding:16px 20px}
 const get=id=>document.getElementById(id);
 const labels=['Region','Sub-Region','Budget Line Group','Budget Line','Classification / CC Lvl 3','Main Territory','Reporting Territory','INSS / Transitional','Month'];
 const filterGroups={territoryFilters:[0,1,6,5,7],productFilters:[2,3],accountFilters:[4],periodFilters:[8]};
-const number=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const number=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:1,maximumFractionDigits:1});
 const fmt=n=>number.format(n/1e6);
 const rate=(a,b)=>b===0?'—':((a-b)/Math.abs(b)*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
